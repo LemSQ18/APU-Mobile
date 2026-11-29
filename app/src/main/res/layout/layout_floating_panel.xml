@@ -374,7 +374,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Sampled Healthy HP1 / HP2 Swatches & Status -->
+        <!-- Sampled Healthy HP Color Swatch & Status -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -384,16 +384,9 @@
 
             <View
                 android:id="@+id/viewHealthySwatch"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
-                android:background="@color/accent_emerald" />
-
-            <View
-                android:id="@+id/viewHealthySwatch2"
-                android:layout_width="10dp"
-                android:layout_height="10dp"
-                android:layout_marginStart="3dp"
-                android:background="@color/accent_amber" />
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:background="@color/border_subtle" />
 
             <TextView
                 android:id="@+id/tvStatusSummary"
@@ -404,7 +397,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="HP1 Trigger · HP2 Full"
+                android:text="Drag targets &amp; press Start"
                 android:textColor="@color/text_muted"
                 android:textSize="10sp" />
         </LinearLayout>

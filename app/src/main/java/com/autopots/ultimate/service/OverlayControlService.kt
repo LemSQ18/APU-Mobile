@@ -82,20 +82,16 @@ class OverlayControlService : Service() {
     private lateinit var seekPotDelay: SeekBar
     private lateinit var tvPotDelayLabel: TextView
     private lateinit var viewHealthySwatch: View
-    private lateinit var viewHealthySwatch2: View
     private lateinit var tvStatusSummary: TextView
 
     private lateinit var hpCrosshairView: View
     private lateinit var hpParams: WindowManager.LayoutParams
-    private lateinit var hp2CrosshairView: View
-    private lateinit var hp2Params: WindowManager.LayoutParams
     private val tapCrosshairViews = mutableListOf<View>()
     private val tapParamsList = mutableListOf<WindowManager.LayoutParams>()
 
     private var crosshairScale = PrefsManager.DEFAULT_SCALE
     private var batchLoops = PrefsManager.DEFAULT_BATCH_LOOPS
     private var potCooldownMs = PrefsManager.DEFAULT_COOLDOWN_MS
-    private var isHealingCycleActive = false
     private var isBatchInProgress = false
     private var batchProgressLabel = "Healing"
     private var lastBatchFinishedMs = 0L
@@ -185,7 +181,7 @@ class OverlayControlService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         setMonitoringState(false)
-        if (::hpCrosshairView.isInitialized && ::hp2CrosshairView.isInitialized && tapCrosshairViews.size == 3) {
+        if (::hpCrosshairView.isInitialized && tapCrosshairViews.size == 3) {
             saveCurrentCrosshairCoordinates()
         }
         if (::panelParams.isInitialized) {
@@ -199,9 +195,6 @@ class OverlayControlService : Service() {
         }
         if (::hpCrosshairView.isInitialized && hpCrosshairView.isAttachedToWindow) {
             windowManager.removeView(hpCrosshairView)
-        }
-        if (::hp2CrosshairView.isInitialized && hp2CrosshairView.isAttachedToWindow) {
-            windowManager.removeView(hp2CrosshairView)
         }
         tapCrosshairViews.forEach { view ->
             if (view.isAttachedToWindow) {
@@ -260,7 +253,6 @@ class OverlayControlService : Service() {
         seekPotDelay = panelView.findViewById(R.id.seekPotDelay)
         tvPotDelayLabel = panelView.findViewById(R.id.tvPotDelayLabel)
         viewHealthySwatch = panelView.findViewById(R.id.viewHealthySwatch)
-        viewHealthySwatch2 = panelView.findViewById(R.id.viewHealthySwatch2)
         tvStatusSummary = panelView.findViewById(R.id.tvStatusSummary)
 
         cbTarget1.isChecked = prefs.isTapEnabled(1)
@@ -330,12 +322,9 @@ class OverlayControlService : Service() {
             syncTapCrosshairOpacity()
         }
 
-        prefs.getHealthyColor()?.let { saved1 ->
-            viewHealthySwatch.setBackgroundColor(saved1.toAndroidColor())
-            tvStatusSummary.text = "Locked · ${saved1.formatLabel()}"
-        }
-        prefs.getHealthyColor2()?.let { saved2 ->
-            viewHealthySwatch2.setBackgroundColor(saved2.toAndroidColor())
+        prefs.getHealthyColor()?.let { saved ->
+            viewHealthySwatch.setBackgroundColor(saved.toAndroidColor())
+            tvStatusSummary.text = "Locked · ${saved.formatLabel()}"
         }
 
         makeDraggable(panelHeader, panelView, panelParams) {
@@ -377,46 +366,23 @@ class OverlayControlService : Service() {
         val inflater = LayoutInflater.from(this)
 
         val hpSizePx = currentHpSizePx()
-        val defaultHp1 = prefs.getHpPoint(
-            defaultX = (screenWidth * 0.20f).toInt(),
+        val defaultHp = prefs.getHpPoint(
+            defaultX = (screenWidth * 0.22f).toInt(),
             defaultY = (screenHeight * 0.14f).toInt()
         )
         hpCrosshairView = inflater.inflate(R.layout.layout_crosshair_hp, null)
-        hpCrosshairView.findViewById<TextView>(R.id.tvHpLabel)?.text = "HP1"
+        hpCrosshairView.findViewById<TextView>(R.id.tvHpLabel)?.text = "HP"
         hpParams = createCrosshairParams(
             widthPx = hpSizePx,
             heightPx = hpSizePx,
-            x = (defaultHp1.x - hpSizePx / 2).coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0)),
-            y = (defaultHp1.y - hpSizePx / 2).coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
+            x = (defaultHp.x - hpSizePx / 2).coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0)),
+            y = (defaultHp.y - hpSizePx / 2).coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
         )
         applyHpViewVisualScale(hpCrosshairView, crosshairScale)
         makeDraggable(hpCrosshairView, hpCrosshairView, hpParams) {
             saveCurrentCrosshairCoordinates()
         }
         windowManager.addView(hpCrosshairView, hpParams)
-
-        val defaultHp2 = prefs.getHp2Point(
-            defaultX = (screenWidth * 0.29f).toInt(),
-            defaultY = (screenHeight * 0.14f).toInt()
-        )
-        hp2CrosshairView = inflater.inflate(R.layout.layout_crosshair_hp, null)
-        hp2CrosshairView.findViewById<View>(R.id.viewHpRing)
-            ?.setBackgroundResource(R.drawable.bg_hp2_crosshair)
-        hp2CrosshairView.findViewById<TextView>(R.id.tvHpLabel)?.apply {
-            text = "HP2"
-            setTextColor(ContextCompat.getColor(this@OverlayControlService, R.color.accent_amber))
-        }
-        hp2Params = createCrosshairParams(
-            widthPx = hpSizePx,
-            heightPx = hpSizePx,
-            x = (defaultHp2.x - hpSizePx / 2).coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0)),
-            y = (defaultHp2.y - hpSizePx / 2).coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
-        )
-        applyHpViewVisualScale(hp2CrosshairView, crosshairScale)
-        makeDraggable(hp2CrosshairView, hp2CrosshairView, hp2Params) {
-            saveCurrentCrosshairCoordinates()
-        }
-        windowManager.addView(hp2CrosshairView, hp2Params)
 
         // Default Tap 1, 2, 3 positions stay safely inside visible screen bounds
         val tapSizePx = currentTapSizePx()
@@ -478,10 +444,8 @@ class OverlayControlService : Service() {
         val oldHpSize = currentHpSizePx()
         val oldTapSize = currentTapSizePx()
 
-        val hp1CenterX = hpParams.x + oldHpSize / 2
-        val hp1CenterY = hpParams.y + oldHpSize / 2
-        val hp2CenterX = hp2Params.x + oldHpSize / 2
-        val hp2CenterY = hp2Params.y + oldHpSize / 2
+        val hpCenterX = hpParams.x + oldHpSize / 2
+        val hpCenterY = hpParams.y + oldHpSize / 2
         val tapCenters = tapParamsList.map { p ->
             (p.x + oldTapSize / 2) to (p.y + oldTapSize / 2)
         }
@@ -492,20 +456,11 @@ class OverlayControlService : Service() {
 
         hpParams.width = newHpSize
         hpParams.height = newHpSize
-        hpParams.x = (hp1CenterX - newHpSize / 2).coerceIn(0, (screenWidth - newHpSize).coerceAtLeast(0))
-        hpParams.y = (hp1CenterY - newHpSize / 2).coerceIn(0, (screenHeight - newHpSize).coerceAtLeast(0))
+        hpParams.x = (hpCenterX - newHpSize / 2).coerceIn(0, (screenWidth - newHpSize).coerceAtLeast(0))
+        hpParams.y = (hpCenterY - newHpSize / 2).coerceIn(0, (screenHeight - newHpSize).coerceAtLeast(0))
         applyHpViewVisualScale(hpCrosshairView, crosshairScale)
         if (hpCrosshairView.isAttachedToWindow) {
             windowManager.updateViewLayout(hpCrosshairView, hpParams)
-        }
-
-        hp2Params.width = newHpSize
-        hp2Params.height = newHpSize
-        hp2Params.x = (hp2CenterX - newHpSize / 2).coerceIn(0, (screenWidth - newHpSize).coerceAtLeast(0))
-        hp2Params.y = (hp2CenterY - newHpSize / 2).coerceIn(0, (screenHeight - newHpSize).coerceAtLeast(0))
-        applyHpViewVisualScale(hp2CrosshairView, crosshairScale)
-        if (hp2CrosshairView.isAttachedToWindow) {
-            windowManager.updateViewLayout(hp2CrosshairView, hp2Params)
         }
 
         tapCrosshairViews.forEachIndexed { idx, view ->
@@ -532,12 +487,10 @@ class OverlayControlService : Service() {
         }
 
         prefs.clearHealthyColor()
-        val subtleColor = ContextCompat.getColor(this, R.color.border_subtle)
-        viewHealthySwatch.setBackgroundColor(subtleColor)
-        viewHealthySwatch2.setBackgroundColor(subtleColor)
+        viewHealthySwatch.setBackgroundColor(ContextCompat.getColor(this, R.color.border_subtle))
 
         val hpSizePx = currentHpSizePx()
-        hpParams.x = ((screenWidth * 0.20f).toInt() - hpSizePx / 2)
+        hpParams.x = ((screenWidth * 0.22f).toInt() - hpSizePx / 2)
             .coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
         hpParams.y = ((screenHeight * 0.14f).toInt() - hpSizePx / 2)
             .coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
@@ -545,19 +498,11 @@ class OverlayControlService : Service() {
             windowManager.updateViewLayout(hpCrosshairView, hpParams)
         }
 
-        hp2Params.x = ((screenWidth * 0.29f).toInt() - hpSizePx / 2)
-            .coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
-        hp2Params.y = ((screenHeight * 0.14f).toInt() - hpSizePx / 2)
-            .coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
-        if (hp2CrosshairView.isAttachedToWindow) {
-            windowManager.updateViewLayout(hp2CrosshairView, hp2Params)
-        }
-
         areTargetsVisible = true
         setCrosshairsVisibility(View.VISIBLE)
         btnToggleTargets.text = "Lock Targets"
         saveCurrentCrosshairCoordinates()
-        tvStatusSummary.text = "HP1/HP2 reset · Place"
+        tvStatusSummary.text = "HP reset · Place on bar"
     }
 
     private fun resetTapTargets() {
@@ -595,12 +540,6 @@ class OverlayControlService : Service() {
             hpParams.x = hpParams.x.coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
             hpParams.y = hpParams.y.coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
             windowManager.updateViewLayout(hpCrosshairView, hpParams)
-        }
-
-        if (::hp2CrosshairView.isInitialized && hp2CrosshairView.isAttachedToWindow) {
-            hp2Params.x = hp2Params.x.coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
-            hp2Params.y = hp2Params.y.coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
-            windowManager.updateViewLayout(hp2CrosshairView, hp2Params)
         }
 
         tapCrosshairViews.forEachIndexed { idx, view ->
@@ -667,29 +606,25 @@ class OverlayControlService : Service() {
 
     private fun setCrosshairsVisibility(visibility: Int) {
         hpCrosshairView.visibility = visibility
-        hp2CrosshairView.visibility = visibility
         tapCrosshairViews.forEach { it.visibility = visibility }
     }
 
-    private fun saveCurrentCrosshairCoordinates(): Pair<ScreenPoint, ScreenPoint> {
+    private fun saveCurrentCrosshairCoordinates(): ScreenPoint {
         val hpSize = currentHpSizePx()
-        val hp1Center = getViewCenterPoint(hpCrosshairView, hpParams, hpSize)
-        val hp2Center = getViewCenterPoint(hp2CrosshairView, hp2Params, hpSize)
-        prefs.saveHpPoint(hp1Center)
-        prefs.saveHp2Point(hp2Center)
+        val hpCenter = getViewCenterPoint(hpCrosshairView, hpParams, hpSize)
+        prefs.saveHpPoint(hpCenter)
 
         val tapSize = currentTapSizePx()
         tapCrosshairViews.forEachIndexed { idx, view ->
             val tapCenter = getViewCenterPoint(view, tapParamsList[idx], tapSize)
             prefs.saveTapPoint(idx + 1, tapCenter)
         }
-        return hp1Center to hp2Center
+        return hpCenter
     }
 
     private fun saveEverythingExplicitly() {
         val hpSize = currentHpSizePx()
-        val hp1Center = getViewCenterPoint(hpCrosshairView, hpParams, hpSize)
-        val hp2Center = getViewCenterPoint(hp2CrosshairView, hp2Params, hpSize)
+        val hpCenter = getViewCenterPoint(hpCrosshairView, hpParams, hpSize)
         val tapSize = currentTapSizePx()
         val tapPoints = tapCrosshairViews.mapIndexed { idx, view ->
             getViewCenterPoint(view, tapParamsList[idx], tapSize)
@@ -697,8 +632,7 @@ class OverlayControlService : Service() {
         val tapEnabled = listOf(cbTarget1.isChecked, cbTarget2.isChecked, cbTarget3.isChecked)
 
         prefs.saveAllNow(
-            hp1 = hp1Center,
-            hp2 = hp2Center,
+            hp = hpCenter,
             taps = tapPoints,
             tapEnabled = tapEnabled,
             panelPos = ScreenPoint(panelParams.x, panelParams.y),
@@ -710,7 +644,7 @@ class OverlayControlService : Service() {
         Toast.makeText(this, "Saved all crosshair & menu positions.", Toast.LENGTH_SHORT).show()
     }
 
-    private fun lockAndSampleHealthyColor(onLocked: (RgbColor?, RgbColor?) -> Unit) {
+    private fun lockAndSampleHealthyColor(onLocked: (RgbColor?) -> Unit) {
         val (w, h) = resolvePhysicalScreenSize()
         if (w != screenWidth || h != screenHeight) {
             screenWidth = w
@@ -718,32 +652,26 @@ class OverlayControlService : Service() {
             pixelMonitor?.resize(screenWidth, screenHeight, resources.displayMetrics.densityDpi)
         }
 
-        val (hp1Point, hp2Point) = saveCurrentCrosshairCoordinates()
+        val hpPoint = saveCurrentCrosshairCoordinates()
         val monitor = pixelMonitor
         if (monitor == null) {
-            onLocked(null, null)
+            onLocked(null)
             return
         }
 
-        monitor.sampleDualPixelsOnce(hp1Point, hp2Point) { sampled1, sampled2 ->
-            if (sampled1 != null) {
-                prefs.saveHealthyColor(sampled1)
-                viewHealthySwatch.setBackgroundColor(sampled1.toAndroidColor())
+        monitor.samplePixelOnce(hpPoint) { sampled ->
+            if (sampled != null) {
+                prefs.saveHealthyColor(sampled)
+                viewHealthySwatch.setBackgroundColor(sampled.toAndroidColor())
+                tvStatusSummary.text = "Locked · ${sampled.formatLabel()}"
             }
-            if (sampled2 != null) {
-                prefs.saveHealthyColor2(sampled2)
-                viewHealthySwatch2.setBackgroundColor(sampled2.toAndroidColor())
-            }
-            if (sampled1 != null && sampled2 != null) {
-                tvStatusSummary.text = "Locked · HP1 & HP2"
-            }
-            onLocked(sampled1, sampled2)
+            onLocked(sampled)
         }
     }
 
     private fun toggleTargetsVisibilityAndLock() {
         if (areTargetsVisible) {
-            lockAndSampleHealthyColor { _, _ ->
+            lockAndSampleHealthyColor {
                 areTargetsVisible = false
                 setCrosshairsVisibility(View.GONE)
                 btnToggleTargets.text = "Show Targets"
@@ -753,7 +681,7 @@ class OverlayControlService : Service() {
             clampAllOverlaysIntoVisibleBounds()
             setCrosshairsVisibility(View.VISIBLE)
             btnToggleTargets.text = "Lock Targets"
-            tvStatusSummary.text = "Drag HP1, HP2 & 1-3"
+            tvStatusSummary.text = "Drag HP & 1-3, then Lock"
         }
     }
 
@@ -780,7 +708,6 @@ class OverlayControlService : Service() {
     private fun setMonitoringState(enable: Boolean) {
         if (!enable) {
             isMonitoringActive = false
-            isHealingCycleActive = false
             isBatchInProgress = false
             lastBatchFinishedMs = 0L
             pixelMonitor?.stopMonitoring()
@@ -806,62 +733,40 @@ class OverlayControlService : Service() {
             return
         }
 
-        if (areTargetsVisible || prefs.getHealthyColor() == null || prefs.getHealthyColor2() == null) {
-            lockAndSampleHealthyColor { sampled1, sampled2 ->
-                val color1 = sampled1 ?: prefs.getHealthyColor()
-                val color2 = sampled2 ?: prefs.getHealthyColor2()
-                if (color1 != null && color2 != null) {
+        if (areTargetsVisible || prefs.getHealthyColor() == null) {
+            lockAndSampleHealthyColor { sampled ->
+                val colorToUse = sampled ?: prefs.getHealthyColor()
+                if (colorToUse != null) {
                     areTargetsVisible = false
                     setCrosshairsVisibility(View.GONE)
                     btnToggleTargets.text = "Show Targets"
-                    beginMonitoringLoop(monitor, color1, color2)
+                    beginMonitoringLoop(monitor, colorToUse)
                 }
             }
         } else {
-            val saved1 = prefs.getHealthyColor() ?: return
-            val saved2 = prefs.getHealthyColor2() ?: return
-            beginMonitoringLoop(monitor, saved1, saved2)
+            val savedColor = prefs.getHealthyColor() ?: return
+            beginMonitoringLoop(monitor, savedColor)
         }
     }
 
-    private fun beginMonitoringLoop(
-        monitor: ScreenPixelMonitor,
-        healthyColor1: RgbColor,
-        healthyColor2: RgbColor
-    ) {
-        val (hp1Point, hp2Point) = saveCurrentCrosshairCoordinates()
+    private fun beginMonitoringLoop(monitor: ScreenPixelMonitor, healthyColor: RgbColor) {
+        val hpPoint = saveCurrentCrosshairCoordinates()
         batchLoops = prefs.getBatchLoops()
         potCooldownMs = prefs.getPotCooldownMs()
-        isHealingCycleActive = false
         isBatchInProgress = false
         lastBatchFinishedMs = 0L
         isMonitoringActive = true
         syncToggleButtons(running = true)
-        tvStatusSummary.text = "Active · HP1/HP2 100ms"
+        tvStatusSummary.text = "Active · 100ms scan"
 
-        monitor.startMonitoring(hp1Point, healthyColor1, hp2Point, healthyColor2) { live1, isHp1Dropped, _, isHp2Full ->
+        monitor.startMonitoring(hpPoint, healthyColor) { liveColor, isHpDropped ->
             if (!isMonitoringActive) return@startMonitoring
 
-            if (isHp2Full) {
-                isHealingCycleActive = false
-                if (!isBatchInProgress) {
-                    lastBatchFinishedMs = 0L
-                    tvStatusSummary.text = "HP2 Full · Ready"
-                } else {
-                    tvStatusSummary.text = "HP2 Full · Stopping"
-                }
-                return@startMonitoring
-            }
-
-            if (isHp1Dropped) {
-                isHealingCycleActive = true
-            }
-
-            if (isHealingCycleActive) {
+            if (isHpDropped) {
                 val enabledPoints = buildEnabledTapSequence()
                 if (enabledPoints.isNotEmpty()) {
                     if (isBatchInProgress) {
-                        tvStatusSummary.text = "$batchProgressLabel · ${live1.formatLabel()}"
+                        tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
                         return@startMonitoring
                     }
 
@@ -872,15 +777,15 @@ class OverlayControlService : Service() {
                         if (tapService != null) {
                             isBatchInProgress = true
                             batchProgressLabel = "Loop 1/$batchLoops · T1"
-                            tvStatusSummary.text = "$batchProgressLabel · ${live1.formatLabel()}"
+                            tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
                             tapService.performTapBatch(
                                 points = enabledPoints,
                                 loopCount = batchLoops,
                                 potDelayMs = potCooldownMs,
-                                shouldContinue = { isMonitoringActive && isHealingCycleActive },
+                                shouldContinue = { isMonitoringActive },
                                 onTapDispatched = { loopNum, totalLoops, tapNum ->
                                     batchProgressLabel = "Loop $loopNum/$totalLoops · T$tapNum"
-                                    tvStatusSummary.text = "$batchProgressLabel · ${live1.formatLabel()}"
+                                    tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
                                 }
                             ) {
                                 isBatchInProgress = false
@@ -893,7 +798,7 @@ class OverlayControlService : Service() {
                             Locale.US,
                             "Wait %.2fs · %s",
                             remainingSec.coerceAtLeast(0.05f),
-                            live1.formatLabel()
+                            liveColor.formatLabel()
                         )
                     }
                 } else {
@@ -901,7 +806,11 @@ class OverlayControlService : Service() {
                 }
             } else {
                 lastBatchFinishedMs = 0L
-                tvStatusSummary.text = "HP OK · ${live1.formatLabel()}"
+                if (isBatchInProgress) {
+                    tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
+                } else {
+                    tvStatusSummary.text = "HP OK · ${liveColor.formatLabel()}"
+                }
             }
         }
     }

@@ -285,15 +285,12 @@ class MainActivity : AppCompatActivity() {
             windowManager.defaultDisplay.getRealMetrics(metrics)
             metrics.widthPixels to metrics.heightPixels
         }
-        val hp1 = prefs.getHpPoint((width * 0.20f).toInt(), height / 8)
-        val hp2 = prefs.getHp2Point((width * 0.29f).toInt(), height / 8)
+        val hp = prefs.getHpPoint((width * 0.22f).toInt(), height / 8)
         val targets = prefs.getAllTapTargets(width, height)
-        val color1Label = prefs.getHealthyColor()?.formatLabel() ?: "Not sampled"
-        val color2Label = prefs.getHealthyColor2()?.formatLabel() ?: "Not sampled"
+        val colorLabel = prefs.getHealthyColor()?.formatLabel() ?: "Not sampled"
 
         binding.tvSavedSummary.text = buildString {
-            appendLine("HP1 Trigger : (${hp1.x}, ${hp1.y}) · $color1Label")
-            appendLine("HP2 Full    : (${hp2.x}, ${hp2.y}) · $color2Label")
+            appendLine("HP Detector : (${hp.x}, ${hp.y}) · $colorLabel")
             targets.forEach { t ->
                 val state = if (t.enabled) "ON" else "OFF"
                 appendLine("Tap Target ${t.index}: (${t.point.x}, ${t.point.y}) [$state]")

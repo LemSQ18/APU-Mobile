@@ -82,7 +82,7 @@ class AutoTapAccessibilityService : AccessibilityService() {
 
                         stepIndex++
                         if (stepIndex < totalSteps && shouldContinue()) {
-                            delayWhileActive(potDelayMs, shouldContinue)
+                            delay(potDelayMs)
                         }
                     }
                     if (!shouldContinue()) break
@@ -91,15 +91,6 @@ class AutoTapAccessibilityService : AccessibilityService() {
                 isDispatchingSequence.set(false)
                 onSequenceFinished?.invoke(tapsSent)
             }
-        }
-    }
-
-    private suspend fun delayWhileActive(durationMs: Long, shouldContinue: () -> Boolean) {
-        var remaining = durationMs
-        while (remaining > 0L && shouldContinue()) {
-            val chunk = minOf(remaining, 50L)
-            delay(chunk)
-            remaining -= chunk
         }
     }
 
