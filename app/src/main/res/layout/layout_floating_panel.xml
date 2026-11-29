@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="206dp"
+    android:layout_width="216dp"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_floating_panel"
     android:orientation="vertical"
     android:padding="10dp">
 
-    <!-- Draggable Header Bar -->
+    <!-- Draggable Header Bar (stays visible when collapsed for quick Start/Stop) -->
     <LinearLayout
         android:id="@+id/panelHeader"
         android:layout_width="match_parent"
-        android:layout_height="28dp"
+        android:layout_height="30dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -18,16 +18,35 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="AutoPots"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="APUltimate"
             android:textColor="@color/text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
         <Button
+            android:id="@+id/btnQuickToggle"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:backgroundTint="@color/accent_emerald"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="0dp"
+            android:text="Start"
+            android:textAllCaps="false"
+            android:textColor="@color/bg_canvas"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <Button
             android:id="@+id/btnCollapse"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="2dp"
             android:minWidth="0dp"
             android:minHeight="0dp"
             android:padding="0dp"
@@ -38,8 +57,8 @@
         <Button
             android:id="@+id/btnClosePanel"
             style="?android:attr/borderlessButtonStyle"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:minWidth="0dp"
             android:minHeight="0dp"
             android:padding="0dp"
@@ -56,138 +75,291 @@
         android:layout_marginTop="6dp"
         android:orientation="vertical">
 
-        <!-- Master Start / Stop Toggle -->
-        <Button
-            android:id="@+id/btnMasterToggle"
-            android:layout_width="match_parent"
-            android:layout_height="36dp"
-            android:backgroundTint="@color/accent_emerald"
-            android:paddingVertical="0dp"
-            android:text="Start"
-            android:textAllCaps="false"
-            android:textColor="@color/bg_canvas"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <!-- Show / Hide Targets Toggle -->
-        <Button
-            android:id="@+id/btnToggleTargets"
-            android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:layout_marginTop="5dp"
-            android:backgroundTint="@color/bg_surface"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="0dp"
-            android:text="Lock Targets"
-            android:textAllCaps="false"
-            android:textColor="@color/text_primary"
-            android:textSize="11sp" />
-
-        <!-- Reset HP & Reset Taps Row -->
+        <!-- Main Controls Page -->
         <LinearLayout
+            android:id="@+id/panelMainPage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
+            <!-- Master Start / Stop Toggle -->
             <Button
-                android:id="@+id/btnResetHp"
-                android:layout_width="0dp"
-                android:layout_height="32dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/bg_surface"
-                android:paddingHorizontal="6dp"
+                android:id="@+id/btnMasterToggle"
+                android:layout_width="match_parent"
+                android:layout_height="36dp"
+                android:backgroundTint="@color/accent_emerald"
                 android:paddingVertical="0dp"
-                android:text="Reset HP"
+                android:text="Start"
                 android:textAllCaps="false"
-                android:textColor="@color/accent_emerald"
+                android:textColor="@color/bg_canvas"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <!-- Show / Hide Targets Toggle -->
+            <Button
+                android:id="@+id/btnToggleTargets"
+                android:layout_width="match_parent"
+                android:layout_height="34dp"
+                android:layout_marginTop="5dp"
+                android:backgroundTint="@color/bg_surface"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="0dp"
+                android:text="Lock Targets"
+                android:textAllCaps="false"
+                android:textColor="@color/text_primary"
                 android:textSize="11sp" />
 
+            <!-- Reset HP & Reset Taps Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnResetHp"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_surface"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="0dp"
+                    android:text="Reset HP"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_emerald"
+                    android:textSize="11sp" />
+
+                <Button
+                    android:id="@+id/btnResetTargets"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_surface"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="0dp"
+                    android:text="Reset Taps"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_sky"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Settings Button -->
             <Button
-                android:id="@+id/btnResetTargets"
-                android:layout_width="0dp"
+                android:id="@+id/btnOpenSettings"
+                android:layout_width="match_parent"
                 android:layout_height="32dp"
-                android:layout_marginStart="4dp"
-                android:layout_weight="1"
+                android:layout_marginTop="4dp"
                 android:backgroundTint="@color/bg_surface"
-                android:paddingHorizontal="6dp"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="0dp"
-                android:text="Reset Taps"
+                android:text="Settings"
                 android:textAllCaps="false"
-                android:textColor="@color/accent_sky"
+                android:textColor="@color/text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Individual Tap Target Checkboxes -->
-        <CheckBox
-            android:id="@+id/cbTarget1"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:layout_marginTop="6dp"
-            android:buttonTint="@color/accent_sky"
-            android:checked="true"
-            android:text="Tap Target 1"
-            android:textColor="@color/text_primary"
-            android:textSize="11sp" />
-
-        <CheckBox
-            android:id="@+id/cbTarget2"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:buttonTint="@color/accent_sky"
-            android:checked="true"
-            android:text="Tap Target 2"
-            android:textColor="@color/text_primary"
-            android:textSize="11sp" />
-
-        <CheckBox
-            android:id="@+id/cbTarget3"
-            android:layout_width="match_parent"
-            android:layout_height="28dp"
-            android:buttonTint="@color/accent_sky"
-            android:checked="true"
-            android:text="Tap Target 3"
-            android:textColor="@color/text_primary"
-            android:textSize="11sp" />
-
-        <!-- Crosshair Scale Slider (75% - 180%) -->
+        <!-- Settings Page (Tap Targets, Crosshair Size, Batch Loops, Pot Delay) -->
         <LinearLayout
+            android:id="@+id/panelSettingsPage"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:visibility="gone">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSettingsBack"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:backgroundTint="@color/bg_surface"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="0dp"
+                    android:text="← Back"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_sky"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:text="Crosshair Size"
-                    android:textColor="@color/text_muted"
-                    android:textSize="10sp" />
-
-                <TextView
-                    android:id="@+id/tvScaleLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
-                    android:text="125%"
+                    android:text="Settings"
                     android:textColor="@color/text_primary"
-                    android:textSize="10sp" />
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <SeekBar
-                android:id="@+id/seekCrosshairScale"
+            <!-- Individual Tap Target Checkboxes -->
+            <CheckBox
+                android:id="@+id/cbTarget1"
                 android:layout_width="match_parent"
-                android:layout_height="22dp"
-                android:max="105"
-                android:progress="50"
-                android:progressTint="@color/accent_sky"
-                android:thumbTint="@color/accent_sky" />
+                android:layout_height="26dp"
+                android:layout_marginTop="4dp"
+                android:buttonTint="@color/accent_sky"
+                android:checked="true"
+                android:text="Tap Target 1"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp" />
+
+            <CheckBox
+                android:id="@+id/cbTarget2"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:buttonTint="@color/accent_sky"
+                android:checked="true"
+                android:text="Tap Target 2"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp" />
+
+            <CheckBox
+                android:id="@+id/cbTarget3"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:buttonTint="@color/accent_sky"
+                android:checked="true"
+                android:text="Tap Target 3"
+                android:textColor="@color/text_primary"
+                android:textSize="11sp" />
+
+            <!-- Crosshair Scale Slider (75% - 180%) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Crosshair Size"
+                        android:textColor="@color/text_muted"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/tvScaleLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="125%"
+                        android:textColor="@color/text_primary"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekCrosshairScale"
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:max="105"
+                    android:progress="50"
+                    android:progressTint="@color/accent_sky"
+                    android:thumbTint="@color/accent_sky" />
+            </LinearLayout>
+
+            <!-- Batch Loops Slider (1x - 10x taps per HP drop trigger) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Batch Loops"
+                        android:textColor="@color/text_muted"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/tvBatchLoopsLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="5x"
+                        android:textColor="@color/accent_sky"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekBatchLoops"
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:max="9"
+                    android:progress="4"
+                    android:progressTint="@color/accent_sky"
+                    android:thumbTint="@color/accent_sky" />
+            </LinearLayout>
+
+            <!-- Pot Delay (Cooldown between batches: 0.10s - 3.00s) -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Pot Delay"
+                        android:textColor="@color/text_muted"
+                        android:textSize="10sp" />
+
+                    <TextView
+                        android:id="@+id/tvPotDelayLabel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:text="0.45s"
+                        android:textColor="@color/text_primary"
+                        android:textSize="10sp" />
+                </LinearLayout>
+
+                <SeekBar
+                    android:id="@+id/seekPotDelay"
+                    android:layout_width="match_parent"
+                    android:layout_height="20dp"
+                    android:max="58"
+                    android:progress="7"
+                    android:progressTint="@color/accent_emerald"
+                    android:thumbTint="@color/accent_emerald" />
+            </LinearLayout>
+
+            <CheckBox
+                android:id="@+id/cbSimultaneousBurst"
+                android:layout_width="match_parent"
+                android:layout_height="24dp"
+                android:buttonTint="@color/accent_emerald"
+                android:checked="true"
+                android:text="1-Shot Burst (Fast)"
+                android:textColor="@color/text_muted"
+                android:textSize="10sp" />
         </LinearLayout>
 
         <!-- Sampled Healthy RGB Swatch & Status -->

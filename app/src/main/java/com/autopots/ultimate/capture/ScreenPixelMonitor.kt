@@ -206,7 +206,7 @@ class ScreenPixelMonitor(
     }
 
     companion object {
-        const val SCAN_INTERVAL_MS = 150L
+        const val SCAN_INTERVAL_MS = 100L
         const val CHANNEL_TOLERANCE = 28
     }
 }

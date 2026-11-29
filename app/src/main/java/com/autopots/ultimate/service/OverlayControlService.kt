@@ -14,6 +14,7 @@ import android.graphics.PixelFormat
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
@@ -37,6 +38,7 @@ import com.autopots.ultimate.data.PrefsManager
 import com.autopots.ultimate.model.RgbColor
 import com.autopots.ultimate.model.ScreenPoint
 import com.autopots.ultimate.ui.MainActivity
+import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -59,16 +61,26 @@ class OverlayControlService : Service() {
     private lateinit var panelView: View
     private lateinit var panelParams: WindowManager.LayoutParams
     private lateinit var panelBody: LinearLayout
+    private lateinit var panelMainPage: LinearLayout
+    private lateinit var panelSettingsPage: LinearLayout
     private lateinit var btnCollapse: Button
+    private lateinit var btnQuickToggle: Button
     private lateinit var btnMasterToggle: Button
     private lateinit var btnToggleTargets: Button
     private lateinit var btnResetHp: Button
     private lateinit var btnResetTargets: Button
+    private lateinit var btnOpenSettings: Button
+    private lateinit var btnSettingsBack: Button
     private lateinit var cbTarget1: CheckBox
     private lateinit var cbTarget2: CheckBox
     private lateinit var cbTarget3: CheckBox
     private lateinit var seekCrosshairScale: SeekBar
     private lateinit var tvScaleLabel: TextView
+    private lateinit var seekBatchLoops: SeekBar
+    private lateinit var tvBatchLoopsLabel: TextView
+    private lateinit var seekPotDelay: SeekBar
+    private lateinit var tvPotDelayLabel: TextView
+    private lateinit var cbSimultaneousBurst: CheckBox
     private lateinit var viewHealthySwatch: View
     private lateinit var tvStatusSummary: TextView
 
@@ -78,6 +90,11 @@ class OverlayControlService : Service() {
     private val tapParamsList = mutableListOf<WindowManager.LayoutParams>()
 
     private var crosshairScale = PrefsManager.DEFAULT_SCALE
+    private var batchLoops = PrefsManager.DEFAULT_BATCH_LOOPS
+    private var potCooldownMs = PrefsManager.DEFAULT_COOLDOWN_MS
+    private var simultaneousBurst = true
+    private var isBatchInProgress = false
+    private var lastBatchFinishedMs = 0L
     private var isCollapsed = false
     private var areTargetsVisible = true
     private var isMonitoringActive = false
@@ -89,6 +106,9 @@ class OverlayControlService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = PrefsManager(this)
         crosshairScale = prefs.getCrosshairScale()
+        batchLoops = prefs.getBatchLoops()
+        potCooldownMs = prefs.getPotCooldownMs()
+        simultaneousBurst = prefs.isSimultaneousTapMode()
 
         val (w, h) = resolvePhysicalScreenSize()
         screenWidth = w
@@ -199,17 +219,27 @@ class OverlayControlService : Service() {
 
         val panelHeader = panelView.findViewById<View>(R.id.panelHeader)
         panelBody = panelView.findViewById(R.id.panelBody)
+        panelMainPage = panelView.findViewById(R.id.panelMainPage)
+        panelSettingsPage = panelView.findViewById(R.id.panelSettingsPage)
         btnCollapse = panelView.findViewById(R.id.btnCollapse)
+        btnQuickToggle = panelView.findViewById(R.id.btnQuickToggle)
         val btnClosePanel = panelView.findViewById<Button>(R.id.btnClosePanel)
         btnMasterToggle = panelView.findViewById(R.id.btnMasterToggle)
         btnToggleTargets = panelView.findViewById(R.id.btnToggleTargets)
         btnResetHp = panelView.findViewById(R.id.btnResetHp)
         btnResetTargets = panelView.findViewById(R.id.btnResetTargets)
+        btnOpenSettings = panelView.findViewById(R.id.btnOpenSettings)
+        btnSettingsBack = panelView.findViewById(R.id.btnSettingsBack)
         cbTarget1 = panelView.findViewById(R.id.cbTarget1)
         cbTarget2 = panelView.findViewById(R.id.cbTarget2)
         cbTarget3 = panelView.findViewById(R.id.cbTarget3)
         seekCrosshairScale = panelView.findViewById(R.id.seekCrosshairScale)
         tvScaleLabel = panelView.findViewById(R.id.tvScaleLabel)
+        seekBatchLoops = panelView.findViewById(R.id.seekBatchLoops)
+        tvBatchLoopsLabel = panelView.findViewById(R.id.tvBatchLoopsLabel)
+        seekPotDelay = panelView.findViewById(R.id.seekPotDelay)
+        tvPotDelayLabel = panelView.findViewById(R.id.tvPotDelayLabel)
+        cbSimultaneousBurst = panelView.findViewById(R.id.cbSimultaneousBurst)
         viewHealthySwatch = panelView.findViewById(R.id.viewHealthySwatch)
         tvStatusSummary = panelView.findViewById(R.id.tvStatusSummary)
 
@@ -236,6 +266,43 @@ class OverlayControlService : Service() {
             }
         })
 
+        seekBatchLoops.progress = (batchLoops - PrefsManager.MIN_BATCH_LOOPS).coerceIn(0, 9)
+        tvBatchLoopsLabel.text = "${batchLoops}x"
+        seekBatchLoops.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                batchLoops = (PrefsManager.MIN_BATCH_LOOPS + progress)
+                    .coerceIn(PrefsManager.MIN_BATCH_LOOPS, PrefsManager.MAX_BATCH_LOOPS)
+                tvBatchLoopsLabel.text = "${batchLoops}x"
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                prefs.saveBatchLoops(batchLoops)
+            }
+        })
+
+        seekPotDelay.progress =
+            ((potCooldownMs - PrefsManager.MIN_COOLDOWN_MS) / 50L).toInt().coerceIn(0, 58)
+        tvPotDelayLabel.text = formatDelayLabel(potCooldownMs)
+        seekPotDelay.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val nextMs = PrefsManager.MIN_COOLDOWN_MS + (progress * 50L)
+                potCooldownMs = nextMs.coerceIn(PrefsManager.MIN_COOLDOWN_MS, PrefsManager.MAX_COOLDOWN_MS)
+                tvPotDelayLabel.text = formatDelayLabel(potCooldownMs)
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                prefs.savePotCooldownMs(potCooldownMs)
+            }
+        })
+
+        cbSimultaneousBurst.isChecked = simultaneousBurst
+        cbSimultaneousBurst.setOnCheckedChangeListener { _, checked ->
+            simultaneousBurst = checked
+            prefs.setSimultaneousTapMode(checked)
+        }
+
         cbTarget1.setOnCheckedChangeListener { _, checked ->
             prefs.setTapEnabled(1, checked)
             syncTapCrosshairOpacity()
@@ -260,12 +327,26 @@ class OverlayControlService : Service() {
             isCollapsed = !isCollapsed
             panelBody.visibility = if (isCollapsed) View.GONE else View.VISIBLE
             btnCollapse.text = if (isCollapsed) "+" else "−"
+            panelView.post { clampAllOverlaysIntoVisibleBounds() }
+        }
+
+        btnOpenSettings.setOnClickListener {
+            panelMainPage.visibility = View.GONE
+            panelSettingsPage.visibility = View.VISIBLE
+            panelView.post { clampAllOverlaysIntoVisibleBounds() }
+        }
+
+        btnSettingsBack.setOnClickListener {
+            panelSettingsPage.visibility = View.GONE
+            panelMainPage.visibility = View.VISIBLE
+            panelView.post { clampAllOverlaysIntoVisibleBounds() }
         }
 
         btnClosePanel.setOnClickListener { stopSelf() }
         btnToggleTargets.setOnClickListener { toggleTargetsVisibilityAndLock() }
         btnResetHp.setOnClickListener { resetHpTarget() }
         btnResetTargets.setOnClickListener { resetTapTargets() }
+        btnQuickToggle.setOnClickListener { setMonitoringState(!isMonitoringActive) }
         btnMasterToggle.setOnClickListener { setMonitoringState(!isMonitoringActive) }
 
         windowManager.addView(panelView, panelParams)
@@ -459,7 +540,7 @@ class OverlayControlService : Service() {
         }
 
         if (::panelView.isInitialized && panelView.isAttachedToWindow) {
-            val panelW = if (panelView.width > 0) panelView.width else dpToPx(206)
+            val panelW = if (panelView.width > 0) panelView.width else dpToPx(216)
             val panelH = if (panelView.height > 0) panelView.height else dpToPx(260)
             panelParams.x = panelParams.x.coerceIn(0, (screenWidth - panelW).coerceAtLeast(0))
             panelParams.y = panelParams.y.coerceIn(0, (screenHeight - panelH).coerceAtLeast(0))
@@ -569,13 +650,33 @@ class OverlayControlService : Service() {
         }
     }
 
+    private fun syncToggleButtons(running: Boolean) {
+        val label = if (running) "Stop" else "Start"
+        val bgColor = ContextCompat.getColorStateList(
+            this,
+            if (running) R.color.accent_crimson else R.color.accent_emerald
+        )
+        val textColor = ContextCompat.getColor(
+            this,
+            if (running) R.color.text_primary else R.color.bg_canvas
+        )
+
+        btnMasterToggle.text = label
+        btnMasterToggle.backgroundTintList = bgColor
+        btnMasterToggle.setTextColor(textColor)
+
+        btnQuickToggle.text = label
+        btnQuickToggle.backgroundTintList = bgColor
+        btnQuickToggle.setTextColor(textColor)
+    }
+
     private fun setMonitoringState(enable: Boolean) {
         if (!enable) {
             isMonitoringActive = false
+            isBatchInProgress = false
+            lastBatchFinishedMs = 0L
             pixelMonitor?.stopMonitoring()
-            btnMasterToggle.text = "Start"
-            btnMasterToggle.backgroundTintList =
-                ContextCompat.getColorStateList(this, R.color.accent_emerald)
+            syncToggleButtons(running = false)
             tvStatusSummary.text = prefs.getHealthyColor()?.let {
                 "Paused · ${it.formatLabel()}"
             } ?: "Idle · Drag targets"
@@ -615,11 +716,14 @@ class OverlayControlService : Service() {
 
     private fun beginMonitoringLoop(monitor: ScreenPixelMonitor, healthyColor: RgbColor) {
         val hpPoint = saveCurrentCrosshairCoordinates()
+        batchLoops = prefs.getBatchLoops()
+        potCooldownMs = prefs.getPotCooldownMs()
+        simultaneousBurst = prefs.isSimultaneousTapMode()
+        isBatchInProgress = false
+        lastBatchFinishedMs = 0L
         isMonitoringActive = true
-        btnMasterToggle.text = "Stop"
-        btnMasterToggle.backgroundTintList =
-            ContextCompat.getColorStateList(this, R.color.accent_crimson)
-        tvStatusSummary.text = "Active · 150ms scan"
+        syncToggleButtons(running = true)
+        tvStatusSummary.text = "Active · 100ms scan"
 
         monitor.startMonitoring(hpPoint, healthyColor) { liveColor, isHpDropped ->
             if (!isMonitoringActive) return@startMonitoring
@@ -627,18 +731,53 @@ class OverlayControlService : Service() {
             if (isHpDropped) {
                 val enabledPoints = buildEnabledTapSequence()
                 if (enabledPoints.isNotEmpty()) {
-                    tvStatusSummary.text = "Healing · ${liveColor.formatLabel()}"
-                    AutoTapAccessibilityService.instance?.performSequentialTaps(
-                        points = enabledPoints,
-                        delayBetweenTapsMs = AutoTapAccessibilityService.DEFAULT_TAP_DELAY_MS
-                    )
+                    if (isBatchInProgress) {
+                        tvStatusSummary.text = "Batch ${batchLoops}x · ${liveColor.formatLabel()}"
+                        return@startMonitoring
+                    }
+
+                    val now = SystemClock.elapsedRealtime()
+                    val elapsed = now - lastBatchFinishedMs
+                    if (lastBatchFinishedMs == 0L || elapsed >= potCooldownMs) {
+                        val tapService = AutoTapAccessibilityService.instance
+                        if (tapService != null) {
+                            isBatchInProgress = true
+                            tvStatusSummary.text = "Batch ${batchLoops}x · ${liveColor.formatLabel()}"
+                            tapService.performTapBurst(
+                                points = enabledPoints,
+                                simultaneous = simultaneousBurst,
+                                loopCount = batchLoops,
+                                delayBetweenTapsMs = AutoTapAccessibilityService.DEFAULT_TAP_DELAY_MS,
+                                delayBetweenLoopsMs = AutoTapAccessibilityService.DEFAULT_LOOP_GAP_MS,
+                                shouldContinue = { isMonitoringActive }
+                            ) {
+                                isBatchInProgress = false
+                                lastBatchFinishedMs = SystemClock.elapsedRealtime()
+                            }
+                        }
+                    } else {
+                        val remainingSec = (potCooldownMs - elapsed) / 1000f
+                        tvStatusSummary.text = String.format(
+                            Locale.US,
+                            "CD %.2fs · %s",
+                            remainingSec.coerceAtLeast(0.05f),
+                            liveColor.formatLabel()
+                        )
+                    }
                 } else {
                     tvStatusSummary.text = "HP Low · Enable Tap 1-3"
                 }
             } else {
+                if (!isBatchInProgress) {
+                    lastBatchFinishedMs = 0L
+                }
                 tvStatusSummary.text = "Healthy · ${liveColor.formatLabel()}"
             }
         }
+    }
+
+    private fun formatDelayLabel(delayMs: Long): String {
+        return String.format(Locale.US, "%.2fs", delayMs / 1000f)
     }
 
     private fun buildEnabledTapSequence(): List<ScreenPoint> {
