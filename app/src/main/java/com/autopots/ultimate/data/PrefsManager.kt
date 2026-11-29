@@ -27,6 +27,34 @@ class PrefsManager(context: Context) {
         )
     }
 
+    fun saveHp2Point(point: ScreenPoint) {
+        prefs.edit()
+            .putInt(KEY_HP2_X, point.x)
+            .putInt(KEY_HP2_Y, point.y)
+            .apply()
+    }
+
+    fun getHp2Point(defaultX: Int, defaultY: Int): ScreenPoint {
+        return ScreenPoint(
+            x = prefs.getInt(KEY_HP2_X, defaultX),
+            y = prefs.getInt(KEY_HP2_Y, defaultY)
+        )
+    }
+
+    fun savePanelPoint(point: ScreenPoint) {
+        prefs.edit()
+            .putInt(KEY_PANEL_X, point.x)
+            .putInt(KEY_PANEL_Y, point.y)
+            .apply()
+    }
+
+    fun getPanelPoint(defaultX: Int, defaultY: Int): ScreenPoint {
+        return ScreenPoint(
+            x = prefs.getInt(KEY_PANEL_X, defaultX),
+            y = prefs.getInt(KEY_PANEL_Y, defaultY)
+        )
+    }
+
     fun saveHealthyColor(color: RgbColor) {
         prefs.edit()
             .putInt(KEY_HP_R, color.r)
@@ -45,12 +73,34 @@ class PrefsManager(context: Context) {
         )
     }
 
+    fun saveHealthyColor2(color: RgbColor) {
+        prefs.edit()
+            .putInt(KEY_HP2_R, color.r)
+            .putInt(KEY_HP2_G, color.g)
+            .putInt(KEY_HP2_B, color.b)
+            .putBoolean(KEY_HP2_COLOR_CALIBRATED, true)
+            .apply()
+    }
+
+    fun getHealthyColor2(): RgbColor? {
+        if (!prefs.getBoolean(KEY_HP2_COLOR_CALIBRATED, false)) return null
+        return RgbColor(
+            r = prefs.getInt(KEY_HP2_R, 34),
+            g = prefs.getInt(KEY_HP2_G, 197),
+            b = prefs.getInt(KEY_HP2_B, 94)
+        )
+    }
+
     fun clearHealthyColor() {
         prefs.edit()
             .remove(KEY_HP_R)
             .remove(KEY_HP_G)
             .remove(KEY_HP_B)
             .putBoolean(KEY_HP_COLOR_CALIBRATED, false)
+            .remove(KEY_HP2_R)
+            .remove(KEY_HP2_G)
+            .remove(KEY_HP2_B)
+            .putBoolean(KEY_HP2_COLOR_CALIBRATED, false)
             .apply()
     }
 
@@ -125,14 +175,58 @@ class PrefsManager(context: Context) {
             .coerceIn(MIN_BATCH_LOOPS, MAX_BATCH_LOOPS)
     }
 
+    /**
+     * Synchronously commits all overlay coordinates and settings to SharedPreferences
+     * when the user presses Save.
+     */
+    fun saveAllNow(
+        hp1: ScreenPoint,
+        hp2: ScreenPoint,
+        taps: List<ScreenPoint>,
+        tapEnabled: List<Boolean>,
+        panelPos: ScreenPoint,
+        scale: Float,
+        batchLoops: Int,
+        potCooldownMs: Long
+    ) {
+        val editor = prefs.edit()
+            .putInt(KEY_HP_X, hp1.x)
+            .putInt(KEY_HP_Y, hp1.y)
+            .putInt(KEY_HP2_X, hp2.x)
+            .putInt(KEY_HP2_Y, hp2.y)
+            .putInt(KEY_PANEL_X, panelPos.x)
+            .putInt(KEY_PANEL_Y, panelPos.y)
+            .putFloat(KEY_CROSSHAIR_SCALE, scale.coerceIn(MIN_SCALE, MAX_SCALE))
+            .putInt(KEY_BATCH_LOOPS, batchLoops.coerceIn(MIN_BATCH_LOOPS, MAX_BATCH_LOOPS))
+            .putLong(KEY_POT_COOLDOWN_MS, potCooldownMs.coerceIn(MIN_COOLDOWN_MS, MAX_COOLDOWN_MS))
+
+        taps.forEachIndexed { idx, pt ->
+            val index = idx + 1
+            editor.putInt("${KEY_TAP_X_PREFIX}$index", pt.x)
+            editor.putInt("${KEY_TAP_Y_PREFIX}$index", pt.y)
+            if (idx < tapEnabled.size) {
+                editor.putBoolean("${KEY_TAP_ENABLED_PREFIX}$index", tapEnabled[idx])
+            }
+        }
+        editor.commit()
+    }
+
     companion object {
         private const val PREFS_NAME = "autopots_ultimate_prefs"
         private const val KEY_HP_X = "hp_x"
         private const val KEY_HP_Y = "hp_y"
+        private const val KEY_HP2_X = "hp2_x"
+        private const val KEY_HP2_Y = "hp2_y"
+        private const val KEY_PANEL_X = "panel_x"
+        private const val KEY_PANEL_Y = "panel_y"
         private const val KEY_HP_R = "hp_r"
         private const val KEY_HP_G = "hp_g"
         private const val KEY_HP_B = "hp_b"
         private const val KEY_HP_COLOR_CALIBRATED = "hp_color_calibrated"
+        private const val KEY_HP2_R = "hp2_r"
+        private const val KEY_HP2_G = "hp2_g"
+        private const val KEY_HP2_B = "hp2_b"
+        private const val KEY_HP2_COLOR_CALIBRATED = "hp2_color_calibrated"
         private const val KEY_TAP_X_PREFIX = "tap_x_"
         private const val KEY_TAP_Y_PREFIX = "tap_y_"
         private const val KEY_TAP_ENABLED_PREFIX = "tap_enabled_"

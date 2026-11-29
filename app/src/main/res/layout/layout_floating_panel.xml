@@ -144,19 +144,41 @@
                     android:textSize="11sp" />
             </LinearLayout>
 
-            <!-- Settings Button -->
-            <Button
-                android:id="@+id/btnOpenSettings"
+            <!-- Save & Settings Row -->
+            <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="32dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:backgroundTint="@color/bg_surface"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="0dp"
-                android:text="Settings"
-                android:textAllCaps="false"
-                android:textColor="@color/text_muted"
-                android:textSize="11sp" />
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSaveAll"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_surface"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="0dp"
+                    android:text="Save"
+                    android:textAllCaps="false"
+                    android:textColor="@color/accent_emerald"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnOpenSettings"
+                    android:layout_width="0dp"
+                    android:layout_height="32dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:backgroundTint="@color/bg_surface"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="0dp"
+                    android:text="Settings"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Settings Page (Tap Targets, Crosshair Size, Batch Loops, Pot Delay) -->
@@ -231,7 +253,7 @@
                 android:textColor="@color/text_primary"
                 android:textSize="11sp" />
 
-            <!-- Crosshair Scale Slider (75% - 180%) -->
+            <!-- Crosshair Scale Slider (35% - 180%) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -352,7 +374,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Sampled Healthy RGB Swatch & Status -->
+        <!-- Sampled Healthy HP1 / HP2 Swatches & Status -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -362,9 +384,16 @@
 
             <View
                 android:id="@+id/viewHealthySwatch"
-                android:layout_width="12dp"
-                android:layout_height="12dp"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
                 android:background="@color/accent_emerald" />
+
+            <View
+                android:id="@+id/viewHealthySwatch2"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:layout_marginStart="3dp"
+                android:background="@color/accent_amber" />
 
             <TextView
                 android:id="@+id/tvStatusSummary"
@@ -375,7 +404,7 @@
                 android:ellipsize="end"
                 android:fontFamily="monospace"
                 android:maxLines="1"
-                android:text="Drag 1,2,3 &amp; HP"
+                android:text="HP1 Trigger · HP2 Full"
                 android:textColor="@color/text_muted"
                 android:textSize="10sp" />
         </LinearLayout>

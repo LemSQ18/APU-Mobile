@@ -3,6 +3,7 @@ package com.autopots.ultimate.capture
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Handler
@@ -13,10 +14,10 @@ import com.autopots.ultimate.model.RgbColor
 import com.autopots.ultimate.model.ScreenPoint
 
 /**
- * Lightweight real-time pixel reader powered by Android's MediaProjection API.
+ * Lightweight real-time dual-pixel reader powered by Android's MediaProjection API.
  *
- * Supports dynamic portrait <-> landscape resizing via VirtualDisplay.resize()
- * so orientation switches into landscape games never produce letterboxed black pixels.
+ * Reads both HP1 (Low-HP Trigger) and HP2 (Full-HP Stop) from the same Image frame,
+ * and supports dynamic portrait <-> landscape resizing via VirtualDisplay.resize().
  */
 class ScreenPixelMonitor(
     private val mediaProjection: MediaProjection,
@@ -35,9 +36,12 @@ class ScreenPixelMonitor(
     @Volatile
     private var isMonitoring = false
 
-    private var targetPoint: ScreenPoint = ScreenPoint(screenWidth / 2, screenHeight / 2)
-    private var healthyColor: RgbColor? = null
-    private var monitorListener: ((liveColor: RgbColor, isHpDropped: Boolean) -> Unit)? = null
+    private var targetPoint1: ScreenPoint = ScreenPoint(screenWidth / 4, screenHeight / 8)
+    private var targetPoint2: ScreenPoint = ScreenPoint(screenWidth / 3, screenHeight / 8)
+    private var healthyColor1: RgbColor? = null
+    private var healthyColor2: RgbColor? = null
+    private var monitorListener:
+        ((live1: RgbColor, isHp1Dropped: Boolean, live2: RgbColor, isHp2Full: Boolean) -> Unit)? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -68,10 +72,6 @@ class ScreenPixelMonitor(
         )
     }
 
-    /**
-     * Resizes the VirtualDisplay and swaps in a matching ImageReader when the device
-     * rotates between portrait (launcher) and landscape (game).
-     */
     fun resize(newWidth: Int, newHeight: Int, newDensityDpi: Int) {
         if (newWidth <= 0 || newHeight <= 0) return
         if (newWidth == screenWidth && newHeight == screenHeight && newDensityDpi == screenDensityDpi) {
@@ -94,38 +94,47 @@ class ScreenPixelMonitor(
     }
 
     /**
-     * Samples a single pixel from the latest VirtualDisplay frame at [point],
-     * retrying briefly if the VirtualDisplay has not pushed a fresh frame yet.
+     * Samples both HP1 and HP2 pixels from the latest VirtualDisplay frame.
      */
-    fun samplePixelOnce(point: ScreenPoint, callback: (RgbColor?) -> Unit) {
-        targetPoint = point
-        sampleWithRetry(point, attemptsRemaining = 6, callback = callback)
+    fun sampleDualPixelsOnce(
+        point1: ScreenPoint,
+        point2: ScreenPoint,
+        callback: (RgbColor?, RgbColor?) -> Unit
+    ) {
+        targetPoint1 = point1
+        targetPoint2 = point2
+        sampleDualWithRetry(point1, point2, attemptsRemaining = 6, callback = callback)
     }
 
-    private fun sampleWithRetry(
-        point: ScreenPoint,
+    private fun sampleDualWithRetry(
+        point1: ScreenPoint,
+        point2: ScreenPoint,
         attemptsRemaining: Int,
-        callback: (RgbColor?) -> Unit
+        callback: (RgbColor?, RgbColor?) -> Unit
     ) {
         captureHandler.post {
-            val sampled = readSinglePixelAt(point.x, point.y)
-            if (sampled != null || attemptsRemaining <= 1) {
-                mainHandler.post { callback(sampled) }
+            val pair = readTwoPixelsAt(point1, point2)
+            if (pair != null || attemptsRemaining <= 1) {
+                mainHandler.post { callback(pair?.first, pair?.second) }
             } else {
                 captureHandler.postDelayed({
-                    sampleWithRetry(point, attemptsRemaining - 1, callback)
+                    sampleDualWithRetry(point1, point2, attemptsRemaining - 1, callback)
                 }, 45L)
             }
         }
     }
 
     fun startMonitoring(
-        point: ScreenPoint,
-        expectedHealthyColor: RgbColor,
-        listener: (liveColor: RgbColor, isHpDropped: Boolean) -> Unit
+        point1: ScreenPoint,
+        expectedHealthyColor1: RgbColor,
+        point2: ScreenPoint,
+        expectedHealthyColor2: RgbColor,
+        listener: (live1: RgbColor, isHp1Dropped: Boolean, live2: RgbColor, isHp2Full: Boolean) -> Unit
     ) {
-        targetPoint = point
-        healthyColor = expectedHealthyColor
+        targetPoint1 = point1
+        healthyColor1 = expectedHealthyColor1
+        targetPoint2 = point2
+        healthyColor2 = expectedHealthyColor2
         monitorListener = listener
 
         if (isMonitoring) return
@@ -157,14 +166,17 @@ class ScreenPixelMonitor(
         override fun run() {
             if (!isMonitoring) return
 
-            val expected = healthyColor
-            if (expected != null) {
-                val live = readSinglePixelAt(targetPoint.x, targetPoint.y)
-                if (live != null) {
-                    val dropped = !live.matches(expected, CHANNEL_TOLERANCE)
+            val expected1 = healthyColor1
+            val expected2 = healthyColor2
+            if (expected1 != null && expected2 != null) {
+                val pair = readTwoPixelsAt(targetPoint1, targetPoint2)
+                if (pair != null) {
+                    val (live1, live2) = pair
+                    val hp1Dropped = !live1.matches(expected1, CHANNEL_TOLERANCE)
+                    val hp2Full = live2.matches(expected2, CHANNEL_TOLERANCE)
                     mainHandler.post {
                         if (isMonitoring) {
-                            monitorListener?.invoke(live, dropped)
+                            monitorListener?.invoke(live1, hp1Dropped, live2, hp2Full)
                         }
                     }
                 }
@@ -176,7 +188,7 @@ class ScreenPixelMonitor(
         }
     }
 
-    private fun readSinglePixelAt(rawX: Int, rawY: Int): RgbColor? {
+    private fun readTwoPixelsAt(p1: ScreenPoint, p2: ScreenPoint): Pair<RgbColor, RgbColor>? {
         val reader = imageReader ?: return null
         val image = try {
             reader.acquireLatestImage()
@@ -185,24 +197,30 @@ class ScreenPixelMonitor(
         } ?: return null
 
         return try {
-            val plane = image.planes.firstOrNull() ?: return null
-            val buffer = plane.buffer
-            val pixelStride = plane.pixelStride
-            val rowStride = plane.rowStride
-
-            val clampedX = rawX.coerceIn(0, image.width - 1)
-            val clampedY = rawY.coerceIn(0, image.height - 1)
-            val offset = clampedY * rowStride + clampedX * pixelStride
-
-            if (offset + 2 >= buffer.capacity()) return null
-
-            val r = buffer.get(offset).toInt() and 0xFF
-            val g = buffer.get(offset + 1).toInt() and 0xFF
-            val b = buffer.get(offset + 2).toInt() and 0xFF
-            RgbColor(r, g, b)
+            val c1 = readPixelFromImage(image, p1.x, p1.y) ?: return null
+            val c2 = readPixelFromImage(image, p2.x, p2.y) ?: return null
+            c1 to c2
         } finally {
             image.close()
         }
+    }
+
+    private fun readPixelFromImage(image: Image, rawX: Int, rawY: Int): RgbColor? {
+        val plane = image.planes.firstOrNull() ?: return null
+        val buffer = plane.buffer
+        val pixelStride = plane.pixelStride
+        val rowStride = plane.rowStride
+
+        val clampedX = rawX.coerceIn(0, image.width - 1)
+        val clampedY = rawY.coerceIn(0, image.height - 1)
+        val offset = clampedY * rowStride + clampedX * pixelStride
+
+        if (offset + 2 >= buffer.capacity()) return null
+
+        val r = buffer.get(offset).toInt() and 0xFF
+        val g = buffer.get(offset + 1).toInt() and 0xFF
+        val b = buffer.get(offset + 2).toInt() and 0xFF
+        return RgbColor(r, g, b)
     }
 
     companion object {
