@@ -86,7 +86,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupScaleSlider() {
         val currentScale = prefs.getCrosshairScale()
-        val initialProgress = ((currentScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+        val initialProgress = ((currentScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 145)
         binding.seekMainCrosshairScale.progress = initialProgress
         binding.tvMainScaleValue.text = "${(currentScale * 100).toInt()}%"
 
@@ -139,11 +139,6 @@ class MainActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
-
-        binding.cbMainSimultaneous.isChecked = prefs.isSimultaneousTapMode()
-        binding.cbMainSimultaneous.setOnCheckedChangeListener { _, isChecked ->
-            prefs.setSimultaneousTapMode(isChecked)
-        }
     }
 
     override fun onResume() {
@@ -265,7 +260,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnLaunchOverlay.isEnabled = overlayGranted && accessibilityEnabled
         val savedScale = prefs.getCrosshairScale()
         binding.seekMainCrosshairScale.progress =
-            ((savedScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+            ((savedScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 145)
         binding.tvMainScaleValue.text = "${(savedScale * 100).toInt()}%"
 
         val savedLoops = prefs.getBatchLoops()
@@ -276,7 +271,6 @@ class MainActivity : AppCompatActivity() {
         binding.seekMainPotDelay.progress =
             ((savedDelayMs - PrefsManager.MIN_COOLDOWN_MS) / 50L).toInt().coerceIn(0, 58)
         binding.tvMainPotDelayValue.text = String.format(Locale.US, "%.2fs", savedDelayMs / 1000f)
-        binding.cbMainSimultaneous.isChecked = prefs.isSimultaneousTapMode()
 
         updateSavedCoordinatesSummary()
     }

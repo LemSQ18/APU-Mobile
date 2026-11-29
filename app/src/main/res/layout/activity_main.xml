@@ -183,7 +183,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="125%"
+                    android:text="100%"
                     android:textColor="@color/accent_sky"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -194,8 +194,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:max="105"
-                android:progress="50"
+                android:max="145"
+                android:progress="65"
                 android:progressTint="@color/accent_sky"
                 android:thumbTint="@color/accent_sky" />
 
@@ -247,7 +247,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Pot Delay (Cooldown Between Batches)"
+                    android:text="Pot Delay (Wait Between Every Tap)"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -257,7 +257,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:text="0.45s"
+                    android:text="1.00s"
                     android:textColor="@color/accent_emerald"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -269,20 +269,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:max="58"
-                android:progress="7"
+                android:progress="18"
                 android:progressTint="@color/accent_emerald"
                 android:thumbTint="@color/accent_emerald" />
-
-            <CheckBox
-                android:id="@+id/cbMainSimultaneous"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:buttonTint="@color/accent_emerald"
-                android:checked="true"
-                android:text="1-Shot Burst (taps all active targets in 8ms so movement &amp; skills stay responsive)"
-                android:textColor="@color/text_muted"
-                android:textSize="12sp" />
         </LinearLayout>
 
         <!-- Saved Coordinates Summary -->

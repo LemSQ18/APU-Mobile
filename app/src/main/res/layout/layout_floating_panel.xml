@@ -256,7 +256,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:text="125%"
+                        android:text="100%"
                         android:textColor="@color/text_primary"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -265,8 +265,8 @@
                     android:id="@+id/seekCrosshairScale"
                     android:layout_width="match_parent"
                     android:layout_height="20dp"
-                    android:max="105"
-                    android:progress="50"
+                    android:max="145"
+                    android:progress="65"
                     android:progressTint="@color/accent_sky"
                     android:thumbTint="@color/accent_sky" />
             </LinearLayout>
@@ -311,7 +311,7 @@
                     android:thumbTint="@color/accent_sky" />
             </LinearLayout>
 
-            <!-- Pot Delay (Cooldown between batches: 0.10s - 3.00s) -->
+            <!-- Pot Delay (Delay between each tap and between loops: 0.10s - 3.00s) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -336,7 +336,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="monospace"
-                        android:text="0.45s"
+                        android:text="1.00s"
                         android:textColor="@color/text_primary"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -346,20 +346,10 @@
                     android:layout_width="match_parent"
                     android:layout_height="20dp"
                     android:max="58"
-                    android:progress="7"
+                    android:progress="18"
                     android:progressTint="@color/accent_emerald"
                     android:thumbTint="@color/accent_emerald" />
             </LinearLayout>
-
-            <CheckBox
-                android:id="@+id/cbSimultaneousBurst"
-                android:layout_width="match_parent"
-                android:layout_height="24dp"
-                android:buttonTint="@color/accent_emerald"
-                android:checked="true"
-                android:text="1-Shot Burst (Fast)"
-                android:textColor="@color/text_muted"
-                android:textSize="10sp" />
         </LinearLayout>
 
         <!-- Sampled Healthy RGB Swatch & Status -->

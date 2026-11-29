@@ -125,16 +125,6 @@ class PrefsManager(context: Context) {
             .coerceIn(MIN_BATCH_LOOPS, MAX_BATCH_LOOPS)
     }
 
-    fun setSimultaneousTapMode(enabled: Boolean) {
-        prefs.edit()
-            .putBoolean(KEY_SIMULTANEOUS_TAP_MODE, enabled)
-            .apply()
-    }
-
-    fun isSimultaneousTapMode(): Boolean {
-        return prefs.getBoolean(KEY_SIMULTANEOUS_TAP_MODE, true)
-    }
-
     companion object {
         private const val PREFS_NAME = "autopots_ultimate_prefs"
         private const val KEY_HP_X = "hp_x"
@@ -149,13 +139,12 @@ class PrefsManager(context: Context) {
         private const val KEY_CROSSHAIR_SCALE = "crosshair_scale"
         private const val KEY_POT_COOLDOWN_MS = "pot_cooldown_ms"
         private const val KEY_BATCH_LOOPS = "batch_loops"
-        private const val KEY_SIMULTANEOUS_TAP_MODE = "simultaneous_tap_mode"
-        const val MIN_SCALE = 0.75f
+        const val MIN_SCALE = 0.35f
         const val MAX_SCALE = 1.80f
-        const val DEFAULT_SCALE = 1.25f
+        const val DEFAULT_SCALE = 1.00f
         const val MIN_COOLDOWN_MS = 100L
         const val MAX_COOLDOWN_MS = 3000L
-        const val DEFAULT_COOLDOWN_MS = 450L
+        const val DEFAULT_COOLDOWN_MS = 1000L
         const val MIN_BATCH_LOOPS = 1
         const val MAX_BATCH_LOOPS = 10
         const val DEFAULT_BATCH_LOOPS = 5

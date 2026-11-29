@@ -80,7 +80,6 @@ class OverlayControlService : Service() {
     private lateinit var tvBatchLoopsLabel: TextView
     private lateinit var seekPotDelay: SeekBar
     private lateinit var tvPotDelayLabel: TextView
-    private lateinit var cbSimultaneousBurst: CheckBox
     private lateinit var viewHealthySwatch: View
     private lateinit var tvStatusSummary: TextView
 
@@ -92,8 +91,8 @@ class OverlayControlService : Service() {
     private var crosshairScale = PrefsManager.DEFAULT_SCALE
     private var batchLoops = PrefsManager.DEFAULT_BATCH_LOOPS
     private var potCooldownMs = PrefsManager.DEFAULT_COOLDOWN_MS
-    private var simultaneousBurst = true
     private var isBatchInProgress = false
+    private var batchProgressLabel = "Healing"
     private var lastBatchFinishedMs = 0L
     private var isCollapsed = false
     private var areTargetsVisible = true
@@ -108,7 +107,6 @@ class OverlayControlService : Service() {
         crosshairScale = prefs.getCrosshairScale()
         batchLoops = prefs.getBatchLoops()
         potCooldownMs = prefs.getPotCooldownMs()
-        simultaneousBurst = prefs.isSimultaneousTapMode()
 
         val (w, h) = resolvePhysicalScreenSize()
         screenWidth = w
@@ -239,7 +237,6 @@ class OverlayControlService : Service() {
         tvBatchLoopsLabel = panelView.findViewById(R.id.tvBatchLoopsLabel)
         seekPotDelay = panelView.findViewById(R.id.seekPotDelay)
         tvPotDelayLabel = panelView.findViewById(R.id.tvPotDelayLabel)
-        cbSimultaneousBurst = panelView.findViewById(R.id.cbSimultaneousBurst)
         viewHealthySwatch = panelView.findViewById(R.id.viewHealthySwatch)
         tvStatusSummary = panelView.findViewById(R.id.tvStatusSummary)
 
@@ -249,7 +246,7 @@ class OverlayControlService : Service() {
         syncTapCrosshairOpacity()
 
         seekCrosshairScale.progress =
-            ((crosshairScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+            ((crosshairScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 145)
         tvScaleLabel.text = "${(crosshairScale * 100).toInt()}%"
         seekCrosshairScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -296,12 +293,6 @@ class OverlayControlService : Service() {
                 prefs.savePotCooldownMs(potCooldownMs)
             }
         })
-
-        cbSimultaneousBurst.isChecked = simultaneousBurst
-        cbSimultaneousBurst.setOnCheckedChangeListener { _, checked ->
-            simultaneousBurst = checked
-            prefs.setSimultaneousTapMode(checked)
-        }
 
         cbTarget1.setOnCheckedChangeListener { _, checked ->
             prefs.setTapEnabled(1, checked)
@@ -408,24 +399,26 @@ class OverlayControlService : Service() {
         }
     }
 
-    private fun currentHpSizePx(): Int = dpToPx((BASE_HP_SIZE_DP * crosshairScale).toInt())
+    private fun currentHpSizePx(): Int =
+        dpToPx((BASE_HP_SIZE_DP * crosshairScale).toInt().coerceAtLeast(18))
 
-    private fun currentTapSizePx(): Int = dpToPx((BASE_TAP_SIZE_DP * crosshairScale).toInt())
+    private fun currentTapSizePx(): Int =
+        dpToPx((BASE_TAP_SIZE_DP * crosshairScale).toInt().coerceAtLeast(16))
 
     private fun applyHpViewVisualScale(view: View, scale: Float) {
-        val ringSizePx = dpToPx((28f * scale).toInt())
+        val ringSizePx = dpToPx((28f * scale).toInt().coerceAtLeast(10))
         val ring = view.findViewById<View>(R.id.viewHpRing)
         ring?.layoutParams = ring?.layoutParams?.apply {
             width = ringSizePx
             height = ringSizePx
         }
         val label = view.findViewById<TextView>(R.id.tvHpLabel)
-        label?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (9f * scale).coerceIn(8f, 14f))
+        label?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (9f * scale).coerceIn(6f, 14f))
     }
 
     private fun applyTapViewVisualScale(view: View, scale: Float) {
         val numberView = view.findViewById<TextView>(R.id.tvTapNumber)
-        numberView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (15f * scale).coerceIn(12f, 24f))
+        numberView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (15f * scale).coerceIn(8f, 24f))
     }
 
     private fun applyCrosshairScale(newScale: Float) {
@@ -718,7 +711,6 @@ class OverlayControlService : Service() {
         val hpPoint = saveCurrentCrosshairCoordinates()
         batchLoops = prefs.getBatchLoops()
         potCooldownMs = prefs.getPotCooldownMs()
-        simultaneousBurst = prefs.isSimultaneousTapMode()
         isBatchInProgress = false
         lastBatchFinishedMs = 0L
         isMonitoringActive = true
@@ -732,7 +724,7 @@ class OverlayControlService : Service() {
                 val enabledPoints = buildEnabledTapSequence()
                 if (enabledPoints.isNotEmpty()) {
                     if (isBatchInProgress) {
-                        tvStatusSummary.text = "Batch ${batchLoops}x · ${liveColor.formatLabel()}"
+                        tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
                         return@startMonitoring
                     }
 
@@ -742,14 +734,17 @@ class OverlayControlService : Service() {
                         val tapService = AutoTapAccessibilityService.instance
                         if (tapService != null) {
                             isBatchInProgress = true
-                            tvStatusSummary.text = "Batch ${batchLoops}x · ${liveColor.formatLabel()}"
-                            tapService.performTapBurst(
+                            batchProgressLabel = "Loop 1/$batchLoops · Tap 1"
+                            tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
+                            tapService.performTapBatch(
                                 points = enabledPoints,
-                                simultaneous = simultaneousBurst,
                                 loopCount = batchLoops,
-                                delayBetweenTapsMs = AutoTapAccessibilityService.DEFAULT_TAP_DELAY_MS,
-                                delayBetweenLoopsMs = AutoTapAccessibilityService.DEFAULT_LOOP_GAP_MS,
-                                shouldContinue = { isMonitoringActive }
+                                potDelayMs = potCooldownMs,
+                                shouldContinue = { isMonitoringActive },
+                                onTapDispatched = { loopNum, totalLoops, tapNum ->
+                                    batchProgressLabel = "Loop $loopNum/$totalLoops · T$tapNum"
+                                    tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
+                                }
                             ) {
                                 isBatchInProgress = false
                                 lastBatchFinishedMs = SystemClock.elapsedRealtime()
@@ -759,7 +754,7 @@ class OverlayControlService : Service() {
                         val remainingSec = (potCooldownMs - elapsed) / 1000f
                         tvStatusSummary.text = String.format(
                             Locale.US,
-                            "CD %.2fs · %s",
+                            "Wait %.2fs · %s",
                             remainingSec.coerceAtLeast(0.05f),
                             liveColor.formatLabel()
                         )
@@ -768,10 +763,12 @@ class OverlayControlService : Service() {
                     tvStatusSummary.text = "HP Low · Enable Tap 1-3"
                 }
             } else {
-                if (!isBatchInProgress) {
+                if (isBatchInProgress) {
+                    tvStatusSummary.text = "$batchProgressLabel · ${liveColor.formatLabel()}"
+                } else {
                     lastBatchFinishedMs = 0L
+                    tvStatusSummary.text = "Healthy · ${liveColor.formatLabel()}"
                 }
-                tvStatusSummary.text = "Healthy · ${liveColor.formatLabel()}"
             }
         }
     }

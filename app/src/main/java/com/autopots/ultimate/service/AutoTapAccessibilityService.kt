@@ -17,11 +17,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 /**
- * Non-rooted AccessibilityService that injects fast touch bursts using dispatchGesture.
- *
- * Simultaneous mode sends all enabled taps inside a single 12ms multi-stroke GestureDescription
- * so Android only briefly touches the screen once per heal cycle instead of cancelling
- * player joystick/skill touches multiple times in a row.
+ * Non-rooted AccessibilityService that executes looped tap cycles using dispatchGesture:
+ * Tap 1 -> [potDelayMs] -> Tap 2 -> [potDelayMs] -> Tap 3 (1 Loop) -> [potDelayMs] -> next loop.
  */
 class AutoTapAccessibilityService : AccessibilityService() {
 
@@ -50,17 +47,16 @@ class AutoTapAccessibilityService : AccessibilityService() {
     }
 
     /**
-     * Dispatches [loopCount] rapid tap bursts across [points].
-     * Each loop fires either a single 8ms simultaneous multi-touch burst or fast sequential taps,
-     * separated by [delayBetweenLoopsMs] so rapid potion batches finish quickly without locking skills.
+     * Dispatches [loopCount] loops across [points].
+     * Waits [potDelayMs] after every single tap (including between the end of one loop
+     * and the start of the next loop).
      */
-    fun performTapBurst(
+    fun performTapBatch(
         points: List<ScreenPoint>,
-        simultaneous: Boolean = true,
         loopCount: Int = 1,
-        delayBetweenTapsMs: Long = DEFAULT_TAP_DELAY_MS,
-        delayBetweenLoopsMs: Long = DEFAULT_LOOP_GAP_MS,
+        potDelayMs: Long = DEFAULT_POT_DELAY_MS,
         shouldContinue: () -> Boolean = { true },
+        onTapDispatched: ((loopNumber: Int, totalLoops: Int, tapNumber: Int) -> Unit)? = null,
         onSequenceFinished: ((tapsSent: Int) -> Unit)? = null
     ) {
         if (points.isEmpty() || loopCount <= 0) {
@@ -71,58 +67,31 @@ class AutoTapAccessibilityService : AccessibilityService() {
 
         serviceScope.launch {
             var tapsSent = 0
+            val totalSteps = loopCount * points.size
             try {
+                var stepIndex = 0
                 for (loopIdx in 0 until loopCount) {
-                    if (!shouldContinue()) break
+                    for (pointIdx in points.indices) {
+                        if (!shouldContinue()) break
 
-                    if (simultaneous) {
-                        tapsSent += dispatchSimultaneousBurst(points)
-                    } else {
-                        for (idx in points.indices) {
-                            if (!shouldContinue()) break
-                            val point = points[idx]
-                            if (dispatchSingleTap(point.x.toFloat(), point.y.toFloat())) {
-                                tapsSent++
-                            }
-                            if (idx < points.lastIndex) {
-                                delay(delayBetweenTapsMs)
-                            }
+                        val point = points[pointIdx]
+                        onTapDispatched?.invoke(loopIdx + 1, loopCount, pointIdx + 1)
+                        if (dispatchSingleTap(point.x.toFloat(), point.y.toFloat())) {
+                            tapsSent++
+                        }
+
+                        stepIndex++
+                        if (stepIndex < totalSteps && shouldContinue()) {
+                            delay(potDelayMs)
                         }
                     }
-
-                    if (loopIdx < loopCount - 1 && shouldContinue()) {
-                        delay(delayBetweenLoopsMs)
-                    }
+                    if (!shouldContinue()) break
                 }
             } finally {
                 isDispatchingSequence.set(false)
                 onSequenceFinished?.invoke(tapsSent)
             }
         }
-    }
-
-    private suspend fun dispatchSimultaneousBurst(points: List<ScreenPoint>): Int {
-        val maxStrokes = GestureDescription.getMaxStrokeCount().coerceAtLeast(1)
-        val targets = points.take(maxStrokes)
-        if (targets.isEmpty()) return 0
-
-        val builder = GestureDescription.Builder()
-        targets.forEachIndexed { idx, point ->
-            // Tiny 2px nudge only if multiple taps sit on the exact same pixel
-            val offset = if (idx > 0 && targets.take(idx).any {
-                    kotlin.math.abs(it.x - point.x) < 4 && kotlin.math.abs(it.y - point.y) < 4
-                }
-            ) idx * 2f else 0f
-            val tapPath = Path().apply {
-                moveTo((point.x + offset).coerceAtLeast(0f), (point.y + offset).coerceAtLeast(0f))
-            }
-            builder.addStroke(
-                GestureDescription.StrokeDescription(tapPath, 0L, TAP_STROKE_DURATION_MS)
-            )
-        }
-
-        val ok = awaitGestureDispatch(builder.build())
-        return if (ok) targets.size else 0
     }
 
     private suspend fun dispatchSingleTap(x: Float, y: Float): Boolean {
@@ -158,8 +127,7 @@ class AutoTapAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        const val DEFAULT_TAP_DELAY_MS = 25L
-        const val DEFAULT_LOOP_GAP_MS = 25L
+        const val DEFAULT_POT_DELAY_MS = 1000L
         private const val TAP_STROKE_DURATION_MS = 8L
         private const val GESTURE_CALLBACK_TIMEOUT_MS = 450L
 
