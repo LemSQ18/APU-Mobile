@@ -9,9 +9,13 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.media.projection.MediaProjectionManager
+import android.os.Build
 import android.os.IBinder
+import android.util.DisplayMetrics
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -20,6 +24,7 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
@@ -38,7 +43,8 @@ import kotlin.math.abs
  * Foreground service hosting:
  * 1. The collapsible dark-mode Floating Control Panel (SYSTEM_ALERT_WINDOW).
  * 2. Four draggable screen crosshairs (1 HP Detector + 3 numbered Tap targets).
- * 3. The MediaProjection ScreenPixelMonitor loop wired to AutoTapAccessibilityService.
+ * 3. Dynamic portrait <-> landscape screen resizing so MediaProjection and crosshairs
+ *    always stay aligned and visible on screen.
  */
 class OverlayControlService : Service() {
 
@@ -50,25 +56,28 @@ class OverlayControlService : Service() {
 
     private var pixelMonitor: ScreenPixelMonitor? = null
 
-    // Floating control panel views
     private lateinit var panelView: View
     private lateinit var panelParams: WindowManager.LayoutParams
     private lateinit var panelBody: LinearLayout
     private lateinit var btnCollapse: Button
     private lateinit var btnMasterToggle: Button
     private lateinit var btnToggleTargets: Button
+    private lateinit var btnResetHp: Button
+    private lateinit var btnResetTargets: Button
     private lateinit var cbTarget1: CheckBox
     private lateinit var cbTarget2: CheckBox
     private lateinit var cbTarget3: CheckBox
+    private lateinit var seekCrosshairScale: SeekBar
+    private lateinit var tvScaleLabel: TextView
     private lateinit var viewHealthySwatch: View
     private lateinit var tvStatusSummary: TextView
 
-    // 4 draggable crosshair views & WindowManager params
     private lateinit var hpCrosshairView: View
     private lateinit var hpParams: WindowManager.LayoutParams
     private val tapCrosshairViews = mutableListOf<View>()
     private val tapParamsList = mutableListOf<WindowManager.LayoutParams>()
 
+    private var crosshairScale = PrefsManager.DEFAULT_SCALE
     private var isCollapsed = false
     private var areTargetsVisible = true
     private var isMonitoringActive = false
@@ -79,23 +88,42 @@ class OverlayControlService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         prefs = PrefsManager(this)
+        crosshairScale = prefs.getCrosshairScale()
 
-        val bounds = windowManager.currentWindowMetrics.bounds
-        screenWidth = bounds.width()
-        screenHeight = bounds.height()
+        val (w, h) = resolvePhysicalScreenSize()
+        screenWidth = w
+        screenHeight = h
 
         createNotificationChannel()
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val (w, h) = resolvePhysicalScreenSize()
+        if (w == screenWidth && h == screenHeight) return
+
+        screenWidth = w
+        screenHeight = h
+        pixelMonitor?.resize(screenWidth, screenHeight, resources.displayMetrics.densityDpi)
+        clampAllOverlaysIntoVisibleBounds()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Android 14 (API 34) requires startForeground with FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-        // BEFORE calling MediaProjectionManager.getMediaProjection().
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+        } else {
+            0
+        }
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
             buildNotification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            serviceType
         )
+
+        val (w, h) = resolvePhysicalScreenSize()
+        screenWidth = w
+        screenHeight = h
 
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, Int.MIN_VALUE) ?: Int.MIN_VALUE
         val mediaData = intent?.let {
@@ -123,6 +151,9 @@ class OverlayControlService : Service() {
         if (!::panelView.isInitialized) {
             attachCrosshairs()
             attachFloatingPanel()
+        } else {
+            pixelMonitor?.resize(screenWidth, screenHeight, resources.displayMetrics.densityDpi)
+            clampAllOverlaysIntoVisibleBounds()
         }
 
         return START_NOT_STICKY
@@ -162,8 +193,8 @@ class OverlayControlService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = (screenWidth * 0.06f).toInt()
-            y = (screenHeight * 0.14f).toInt()
+            x = (screenWidth * 0.04f).toInt()
+            y = (screenHeight * 0.20f).toInt()
         }
 
         val panelHeader = panelView.findViewById<View>(R.id.panelHeader)
@@ -172,20 +203,51 @@ class OverlayControlService : Service() {
         val btnClosePanel = panelView.findViewById<Button>(R.id.btnClosePanel)
         btnMasterToggle = panelView.findViewById(R.id.btnMasterToggle)
         btnToggleTargets = panelView.findViewById(R.id.btnToggleTargets)
+        btnResetHp = panelView.findViewById(R.id.btnResetHp)
+        btnResetTargets = panelView.findViewById(R.id.btnResetTargets)
         cbTarget1 = panelView.findViewById(R.id.cbTarget1)
         cbTarget2 = panelView.findViewById(R.id.cbTarget2)
         cbTarget3 = panelView.findViewById(R.id.cbTarget3)
+        seekCrosshairScale = panelView.findViewById(R.id.seekCrosshairScale)
+        tvScaleLabel = panelView.findViewById(R.id.tvScaleLabel)
         viewHealthySwatch = panelView.findViewById(R.id.viewHealthySwatch)
         tvStatusSummary = panelView.findViewById(R.id.tvStatusSummary)
 
-        // Restore checkbox states
         cbTarget1.isChecked = prefs.isTapEnabled(1)
         cbTarget2.isChecked = prefs.isTapEnabled(2)
         cbTarget3.isChecked = prefs.isTapEnabled(3)
+        syncTapCrosshairOpacity()
 
-        cbTarget1.setOnCheckedChangeListener { _, checked -> prefs.setTapEnabled(1, checked) }
-        cbTarget2.setOnCheckedChangeListener { _, checked -> prefs.setTapEnabled(2, checked) }
-        cbTarget3.setOnCheckedChangeListener { _, checked -> prefs.setTapEnabled(3, checked) }
+        seekCrosshairScale.progress =
+            ((crosshairScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+        tvScaleLabel.text = "${(crosshairScale * 100).toInt()}%"
+        seekCrosshairScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val nextScale = PrefsManager.MIN_SCALE + (progress / 100f)
+                tvScaleLabel.text = "${(nextScale * 100).toInt()}%"
+                if (fromUser) {
+                    applyCrosshairScale(nextScale)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+                prefs.saveCrosshairScale(crosshairScale)
+            }
+        })
+
+        cbTarget1.setOnCheckedChangeListener { _, checked ->
+            prefs.setTapEnabled(1, checked)
+            syncTapCrosshairOpacity()
+        }
+        cbTarget2.setOnCheckedChangeListener { _, checked ->
+            prefs.setTapEnabled(2, checked)
+            syncTapCrosshairOpacity()
+        }
+        cbTarget3.setOnCheckedChangeListener { _, checked ->
+            prefs.setTapEnabled(3, checked)
+            syncTapCrosshairOpacity()
+        }
 
         prefs.getHealthyColor()?.let { saved ->
             viewHealthySwatch.setBackgroundColor(saved.toAndroidColor())
@@ -200,17 +262,11 @@ class OverlayControlService : Service() {
             btnCollapse.text = if (isCollapsed) "+" else "−"
         }
 
-        btnClosePanel.setOnClickListener {
-            stopSelf()
-        }
-
-        btnToggleTargets.setOnClickListener {
-            toggleTargetsVisibilityAndLock()
-        }
-
-        btnMasterToggle.setOnClickListener {
-            setMonitoringState(!isMonitoringActive)
-        }
+        btnClosePanel.setOnClickListener { stopSelf() }
+        btnToggleTargets.setOnClickListener { toggleTargetsVisibilityAndLock() }
+        btnResetHp.setOnClickListener { resetHpTarget() }
+        btnResetTargets.setOnClickListener { resetTapTargets() }
+        btnMasterToggle.setOnClickListener { setMonitoringState(!isMonitoringActive) }
 
         windowManager.addView(panelView, panelParams)
     }
@@ -219,32 +275,47 @@ class OverlayControlService : Service() {
     private fun attachCrosshairs() {
         val inflater = LayoutInflater.from(this)
 
-        // 1. HP Detector Crosshair
-        hpCrosshairView = inflater.inflate(R.layout.layout_crosshair_hp, null)
-        val hpSizePx = dpToPx(52)
+        val hpSizePx = currentHpSizePx()
         val defaultHp = prefs.getHpPoint(
-            defaultX = (screenWidth * 0.28f).toInt(),
-            defaultY = (screenHeight * 0.12f).toInt()
+            defaultX = (screenWidth * 0.25f).toInt(),
+            defaultY = (screenHeight * 0.14f).toInt()
         )
+        hpCrosshairView = inflater.inflate(R.layout.layout_crosshair_hp, null)
         hpParams = createCrosshairParams(
-            x = defaultHp.x - hpSizePx / 2,
-            y = defaultHp.y - hpSizePx / 2
+            widthPx = hpSizePx,
+            heightPx = hpSizePx,
+            x = (defaultHp.x - hpSizePx / 2).coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0)),
+            y = (defaultHp.y - hpSizePx / 2).coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
         )
+        applyHpViewVisualScale(hpCrosshairView, crosshairScale)
         makeDraggable(hpCrosshairView, hpCrosshairView, hpParams) {
             saveCurrentCrosshairCoordinates()
         }
         windowManager.addView(hpCrosshairView, hpParams)
 
-        // 2. Tap Crosshairs 1, 2, 3
-        val tapSizePx = dpToPx(42)
-        val savedTargets = prefs.getAllTapTargets(screenWidth, screenHeight)
-        savedTargets.forEach { target ->
+        // Default Tap 1, 2, 3 positions stay safely inside visible screen bounds
+        val tapSizePx = currentTapSizePx()
+        val defaultTapY = (screenHeight * 0.28f).toInt()
+        val defaultTapXs = listOf(
+            (screenWidth * 0.44f).toInt(),
+            (screenWidth * 0.54f).toInt(),
+            (screenWidth * 0.64f).toInt()
+        )
+
+        (1..3).forEach { index ->
+            val savedPt = prefs.getTapPoint(index, defaultTapXs[index - 1], defaultTapY)
+            val clampedX = (savedPt.x - tapSizePx / 2).coerceIn(0, (screenWidth - tapSizePx).coerceAtLeast(0))
+            val clampedY = (savedPt.y - tapSizePx / 2).coerceIn(0, (screenHeight - tapSizePx).coerceAtLeast(0))
+
             val tapView = inflater.inflate(R.layout.layout_crosshair_tap, null)
-            tapView.findViewById<TextView>(R.id.tvTapNumber).text = target.index.toString()
+            tapView.findViewById<TextView>(R.id.tvTapNumber).text = index.toString()
+            applyTapViewVisualScale(tapView, crosshairScale)
 
             val params = createCrosshairParams(
-                x = target.point.x - tapSizePx / 2,
-                y = target.point.y - tapSizePx / 2
+                widthPx = tapSizePx,
+                heightPx = tapSizePx,
+                x = clampedX,
+                y = clampedY
             )
             makeDraggable(tapView, tapView, params) {
                 saveCurrentCrosshairCoordinates()
@@ -256,10 +327,162 @@ class OverlayControlService : Service() {
         }
     }
 
-    private fun createCrosshairParams(x: Int, y: Int): WindowManager.LayoutParams {
+    private fun currentHpSizePx(): Int = dpToPx((BASE_HP_SIZE_DP * crosshairScale).toInt())
+
+    private fun currentTapSizePx(): Int = dpToPx((BASE_TAP_SIZE_DP * crosshairScale).toInt())
+
+    private fun applyHpViewVisualScale(view: View, scale: Float) {
+        val ringSizePx = dpToPx((28f * scale).toInt())
+        val ring = view.findViewById<View>(R.id.viewHpRing)
+        ring?.layoutParams = ring?.layoutParams?.apply {
+            width = ringSizePx
+            height = ringSizePx
+        }
+        val label = view.findViewById<TextView>(R.id.tvHpLabel)
+        label?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (9f * scale).coerceIn(8f, 14f))
+    }
+
+    private fun applyTapViewVisualScale(view: View, scale: Float) {
+        val numberView = view.findViewById<TextView>(R.id.tvTapNumber)
+        numberView?.setTextSize(TypedValue.COMPLEX_UNIT_SP, (15f * scale).coerceIn(12f, 24f))
+    }
+
+    private fun applyCrosshairScale(newScale: Float) {
+        val oldHpSize = currentHpSizePx()
+        val oldTapSize = currentTapSizePx()
+
+        val hpCenterX = hpParams.x + oldHpSize / 2
+        val hpCenterY = hpParams.y + oldHpSize / 2
+        val tapCenters = tapParamsList.map { p ->
+            (p.x + oldTapSize / 2) to (p.y + oldTapSize / 2)
+        }
+
+        crosshairScale = newScale.coerceIn(PrefsManager.MIN_SCALE, PrefsManager.MAX_SCALE)
+        val newHpSize = currentHpSizePx()
+        val newTapSize = currentTapSizePx()
+
+        hpParams.width = newHpSize
+        hpParams.height = newHpSize
+        hpParams.x = (hpCenterX - newHpSize / 2).coerceIn(0, (screenWidth - newHpSize).coerceAtLeast(0))
+        hpParams.y = (hpCenterY - newHpSize / 2).coerceIn(0, (screenHeight - newHpSize).coerceAtLeast(0))
+        applyHpViewVisualScale(hpCrosshairView, crosshairScale)
+        if (hpCrosshairView.isAttachedToWindow) {
+            windowManager.updateViewLayout(hpCrosshairView, hpParams)
+        }
+
+        tapCrosshairViews.forEachIndexed { idx, view ->
+            val (cx, cy) = tapCenters[idx]
+            val p = tapParamsList[idx]
+            p.width = newTapSize
+            p.height = newTapSize
+            p.x = (cx - newTapSize / 2).coerceIn(0, (screenWidth - newTapSize).coerceAtLeast(0))
+            p.y = (cy - newTapSize / 2).coerceIn(0, (screenHeight - newTapSize).coerceAtLeast(0))
+            applyTapViewVisualScale(view, crosshairScale)
+            if (view.isAttachedToWindow) {
+                windowManager.updateViewLayout(view, p)
+            }
+        }
+    }
+
+    private fun resetHpTarget() {
+        val (w, h) = resolvePhysicalScreenSize()
+        screenWidth = w
+        screenHeight = h
+
+        if (isMonitoringActive) {
+            setMonitoringState(false)
+        }
+
+        prefs.clearHealthyColor()
+        viewHealthySwatch.setBackgroundColor(ContextCompat.getColor(this, R.color.border_subtle))
+
+        val hpSizePx = currentHpSizePx()
+        hpParams.x = ((screenWidth * 0.25f).toInt() - hpSizePx / 2)
+            .coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
+        hpParams.y = ((screenHeight * 0.14f).toInt() - hpSizePx / 2)
+            .coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
+        if (hpCrosshairView.isAttachedToWindow) {
+            windowManager.updateViewLayout(hpCrosshairView, hpParams)
+        }
+
+        areTargetsVisible = true
+        setCrosshairsVisibility(View.VISIBLE)
+        btnToggleTargets.text = "Lock Targets"
+        saveCurrentCrosshairCoordinates()
+        tvStatusSummary.text = "HP reset · Drag & Lock"
+    }
+
+    private fun resetTapTargets() {
+        val (w, h) = resolvePhysicalScreenSize()
+        screenWidth = w
+        screenHeight = h
+
+        val tapSizePx = currentTapSizePx()
+        val tapY = ((screenHeight * 0.30f).toInt() - tapSizePx / 2)
+            .coerceIn(0, (screenHeight - tapSizePx).coerceAtLeast(0))
+        val xs = listOf(0.42f, 0.53f, 0.64f)
+
+        tapCrosshairViews.forEachIndexed { idx, view ->
+            val params = tapParamsList[idx]
+            params.x = ((screenWidth * xs[idx]).toInt() - tapSizePx / 2)
+                .coerceIn(0, (screenWidth - tapSizePx).coerceAtLeast(0))
+            params.y = tapY
+            if (view.isAttachedToWindow) {
+                windowManager.updateViewLayout(view, params)
+            }
+        }
+
+        areTargetsVisible = true
+        setCrosshairsVisibility(View.VISIBLE)
+        btnToggleTargets.text = "Lock Targets"
+        saveCurrentCrosshairCoordinates()
+        tvStatusSummary.text = "Taps reset · Drag 1,2,3"
+    }
+
+    private fun clampAllOverlaysIntoVisibleBounds() {
+        val hpSizePx = currentHpSizePx()
+        val tapSizePx = currentTapSizePx()
+
+        if (::hpCrosshairView.isInitialized && hpCrosshairView.isAttachedToWindow) {
+            hpParams.x = hpParams.x.coerceIn(0, (screenWidth - hpSizePx).coerceAtLeast(0))
+            hpParams.y = hpParams.y.coerceIn(0, (screenHeight - hpSizePx).coerceAtLeast(0))
+            windowManager.updateViewLayout(hpCrosshairView, hpParams)
+        }
+
+        tapCrosshairViews.forEachIndexed { idx, view ->
+            if (view.isAttachedToWindow) {
+                val p = tapParamsList[idx]
+                p.x = p.x.coerceIn(0, (screenWidth - tapSizePx).coerceAtLeast(0))
+                p.y = p.y.coerceIn(0, (screenHeight - tapSizePx).coerceAtLeast(0))
+                windowManager.updateViewLayout(view, p)
+            }
+        }
+
+        if (::panelView.isInitialized && panelView.isAttachedToWindow) {
+            val panelW = if (panelView.width > 0) panelView.width else dpToPx(206)
+            val panelH = if (panelView.height > 0) panelView.height else dpToPx(260)
+            panelParams.x = panelParams.x.coerceIn(0, (screenWidth - panelW).coerceAtLeast(0))
+            panelParams.y = panelParams.y.coerceIn(0, (screenHeight - panelH).coerceAtLeast(0))
+            windowManager.updateViewLayout(panelView, panelParams)
+        }
+    }
+
+    private fun syncTapCrosshairOpacity() {
+        if (tapCrosshairViews.size < 3) return
+        tapCrosshairViews[0].alpha = if (cbTarget1.isChecked) 1.0f else 0.40f
+        tapCrosshairViews[1].alpha = if (cbTarget2.isChecked) 1.0f else 0.40f
+        tapCrosshairViews[2].alpha = if (cbTarget3.isChecked) 1.0f else 0.40f
+    }
+
+    private fun createCrosshairParams(
+        widthPx: Int,
+        heightPx: Int,
+        x: Int,
+        y: Int
+    ): WindowManager.LayoutParams {
         return WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            widthPx,
+            heightPx,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -267,17 +490,27 @@ class OverlayControlService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
             this.x = x
             this.y = y
         }
     }
 
-    /**
-     * Toggles crosshair visibility. When hiding/locking targets, persists all 4 (X, Y) coordinates
-     * and samples the current HP bar pixel as the 'healthy/full' RGB reference color.
-     */
+    private fun resolvePhysicalScreenSize(): Pair<Int, Int> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            metrics.widthPixels to metrics.heightPixels
+        }
+    }
+
     private fun toggleTargetsVisibilityAndLock() {
         if (areTargetsVisible) {
             lockAndSampleHealthyColor {
@@ -287,9 +520,10 @@ class OverlayControlService : Service() {
             }
         } else {
             areTargetsVisible = true
+            clampAllOverlaysIntoVisibleBounds()
             setCrosshairsVisibility(View.VISIBLE)
-            btnToggleTargets.text = "Hide & Lock Targets"
-            tvStatusSummary.text = "Drag markers to calibrate"
+            btnToggleTargets.text = "Lock Targets"
+            tvStatusSummary.text = "Drag markers to place"
         }
     }
 
@@ -299,17 +533,25 @@ class OverlayControlService : Service() {
     }
 
     private fun saveCurrentCrosshairCoordinates(): ScreenPoint {
-        val hpCenter = getViewCenterPoint(hpCrosshairView, hpParams, dpToPx(52))
+        val hpCenter = getViewCenterPoint(hpCrosshairView, hpParams, currentHpSizePx())
         prefs.saveHpPoint(hpCenter)
 
+        val tapSize = currentTapSizePx()
         tapCrosshairViews.forEachIndexed { idx, view ->
-            val tapCenter = getViewCenterPoint(view, tapParamsList[idx], dpToPx(42))
+            val tapCenter = getViewCenterPoint(view, tapParamsList[idx], tapSize)
             prefs.saveTapPoint(idx + 1, tapCenter)
         }
         return hpCenter
     }
 
     private fun lockAndSampleHealthyColor(onLocked: (RgbColor?) -> Unit) {
+        val (w, h) = resolvePhysicalScreenSize()
+        if (w != screenWidth || h != screenHeight) {
+            screenWidth = w
+            screenHeight = h
+            pixelMonitor?.resize(screenWidth, screenHeight, resources.displayMetrics.densityDpi)
+        }
+
         val hpPoint = saveCurrentCrosshairCoordinates()
         val monitor = pixelMonitor
         if (monitor == null) {
@@ -340,8 +582,7 @@ class OverlayControlService : Service() {
             return
         }
 
-        val accessibility = AutoTapAccessibilityService.instance
-        if (accessibility == null) {
+        if (AutoTapAccessibilityService.instance == null) {
             Toast.makeText(
                 this,
                 "Enable AutoPots Accessibility Service in Settings first.",
@@ -356,7 +597,6 @@ class OverlayControlService : Service() {
             return
         }
 
-        // Automatically lock targets & sample healthy RGB if targets are still unlocked/visible
         if (areTargetsVisible || prefs.getHealthyColor() == null) {
             lockAndSampleHealthyColor { sampled ->
                 val color = sampled ?: prefs.getHealthyColor()
@@ -393,7 +633,7 @@ class OverlayControlService : Service() {
                         delayBetweenTapsMs = AutoTapAccessibilityService.DEFAULT_TAP_DELAY_MS
                     )
                 } else {
-                    tvStatusSummary.text = "HP Low · No targets enabled"
+                    tvStatusSummary.text = "HP Low · Enable Tap 1-3"
                 }
             } else {
                 tvStatusSummary.text = "Healthy · ${liveColor.formatLabel()}"
@@ -403,14 +643,15 @@ class OverlayControlService : Service() {
 
     private fun buildEnabledTapSequence(): List<ScreenPoint> {
         val enabled = mutableListOf<ScreenPoint>()
+        val tapSize = currentTapSizePx()
         if (cbTarget1.isChecked) {
-            enabled.add(getViewCenterPoint(tapCrosshairViews[0], tapParamsList[0], dpToPx(42)))
+            enabled.add(getViewCenterPoint(tapCrosshairViews[0], tapParamsList[0], tapSize))
         }
         if (cbTarget2.isChecked) {
-            enabled.add(getViewCenterPoint(tapCrosshairViews[1], tapParamsList[1], dpToPx(42)))
+            enabled.add(getViewCenterPoint(tapCrosshairViews[1], tapParamsList[1], tapSize))
         }
         if (cbTarget3.isChecked) {
-            enabled.add(getViewCenterPoint(tapCrosshairViews[2], tapParamsList[2], dpToPx(42)))
+            enabled.add(getViewCenterPoint(tapCrosshairViews[2], tapParamsList[2], tapSize))
         }
         return enabled
     }
@@ -458,8 +699,10 @@ class OverlayControlService : Service() {
                     if (abs(dx) > 4 || abs(dy) > 4) {
                         isDragging = true
                     }
-                    params.x = (initialX + dx).coerceIn(-40, screenWidth - 40)
-                    params.y = (initialY + dy).coerceIn(-40, screenHeight - 40)
+                    val viewW = if (rootOverlayView.width > 0) rootOverlayView.width else dpToPx(46)
+                    val viewH = if (rootOverlayView.height > 0) rootOverlayView.height else dpToPx(46)
+                    params.x = (initialX + dx).coerceIn(0, (screenWidth - viewW).coerceAtLeast(0))
+                    params.y = (initialY + dy).coerceIn(0, (screenHeight - viewH).coerceAtLeast(0))
                     if (rootOverlayView.isAttachedToWindow) {
                         windowManager.updateViewLayout(rootOverlayView, params)
                     }
@@ -512,6 +755,8 @@ class OverlayControlService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_MEDIA_DATA = "extra_media_data"
+        private const val BASE_HP_SIZE_DP = 56f
+        private const val BASE_TAP_SIZE_DP = 48f
         private const val CHANNEL_ID = "autopots_overlay_channel"
         private const val NOTIFICATION_ID = 3001
     }

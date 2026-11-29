@@ -6,13 +6,16 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.projection.MediaProjectionConfig
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.text.TextUtils
+import android.util.DisplayMetrics
 import android.view.View
+import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -76,6 +79,27 @@ class MainActivity : AppCompatActivity() {
 
         prefs = PrefsManager(this)
         setupClickHandlers()
+        setupScaleSlider()
+    }
+
+    private fun setupScaleSlider() {
+        val currentScale = prefs.getCrosshairScale()
+        val initialProgress = ((currentScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+        binding.seekMainCrosshairScale.progress = initialProgress
+        binding.tvMainScaleValue.text = "${(currentScale * 100).toInt()}%"
+
+        binding.seekMainCrosshairScale.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val scale = PrefsManager.MIN_SCALE + (progress / 100f)
+                binding.tvMainScaleValue.text = "${(scale * 100).toInt()}%"
+                if (fromUser) {
+                    prefs.saveCrosshairScale(scale)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
     }
 
     override fun onResume() {
@@ -119,7 +143,14 @@ class MainActivity : AppCompatActivity() {
 
             val projectionManager =
                 getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            mediaProjectionLauncher.launch(projectionManager.createScreenCaptureIntent())
+            val captureIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                projectionManager.createScreenCaptureIntent(
+                    MediaProjectionConfig.createConfigForDefaultDisplay()
+                )
+            } else {
+                projectionManager.createScreenCaptureIntent()
+            }
+            mediaProjectionLauncher.launch(captureIntent)
         }
     }
 
@@ -188,13 +219,25 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnLaunchOverlay.isEnabled = overlayGranted && accessibilityEnabled
+        val savedScale = prefs.getCrosshairScale()
+        binding.seekMainCrosshairScale.progress =
+            ((savedScale - PrefsManager.MIN_SCALE) * 100f).toInt().coerceIn(0, 105)
+        binding.tvMainScaleValue.text = "${(savedScale * 100).toInt()}%"
         updateSavedCoordinatesSummary()
     }
 
     private fun updateSavedCoordinatesSummary() {
-        val bounds = windowManager.currentWindowMetrics.bounds
-        val hp = prefs.getHpPoint(bounds.width() / 4, bounds.height() / 8)
-        val targets = prefs.getAllTapTargets(bounds.width(), bounds.height())
+        val (width, height) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            metrics.widthPixels to metrics.heightPixels
+        }
+        val hp = prefs.getHpPoint(width / 4, height / 8)
+        val targets = prefs.getAllTapTargets(width, height)
         val colorLabel = prefs.getHealthyColor()?.formatLabel() ?: "Not sampled"
 
         binding.tvSavedSummary.text = buildString {

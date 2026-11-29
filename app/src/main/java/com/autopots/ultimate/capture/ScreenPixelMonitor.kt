@@ -15,17 +15,14 @@ import com.autopots.ultimate.model.ScreenPoint
 /**
  * Lightweight real-time pixel reader powered by Android's MediaProjection API.
  *
- * Performance design:
- * - Captures into an off-screen RGBA_8888 ImageReader (maxImages = 2).
- * - Polls on a dedicated background HandlerThread every 150ms.
- * - Reads ONLY the single pixel byte offset at (x, y) directly from the Plane ByteBuffer
- *   instead of copying the full display into a Bitmap each tick.
+ * Supports dynamic portrait <-> landscape resizing via VirtualDisplay.resize()
+ * so orientation switches into landscape games never produce letterboxed black pixels.
  */
 class ScreenPixelMonitor(
     private val mediaProjection: MediaProjection,
-    private val screenWidth: Int,
-    private val screenHeight: Int,
-    private val screenDensityDpi: Int,
+    private var screenWidth: Int,
+    private var screenHeight: Int,
+    private var screenDensityDpi: Int,
     private val onProjectionStopped: () -> Unit
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -57,33 +54,71 @@ class ScreenPixelMonitor(
 
     private fun setupVirtualDisplay() {
         mediaProjection.registerCallback(projectionCallback, captureHandler)
-        imageReader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+        val reader = ImageReader.newInstance(screenWidth, screenHeight, PixelFormat.RGBA_8888, 2)
+        imageReader = reader
         virtualDisplay = mediaProjection.createVirtualDisplay(
             "AutoPotsScreenReader",
             screenWidth,
             screenHeight,
             screenDensityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            imageReader?.surface,
+            reader.surface,
             null,
             captureHandler
         )
     }
 
     /**
-     * Samples a single pixel from the latest VirtualDisplay frame at [point].
-     * Used when locking the HP Detector Crosshair to record the 'healthy/full' RGB color.
+     * Resizes the VirtualDisplay and swaps in a matching ImageReader when the device
+     * rotates between portrait (launcher) and landscape (game).
      */
-    fun samplePixelOnce(point: ScreenPoint, callback: (RgbColor?) -> Unit) {
+    fun resize(newWidth: Int, newHeight: Int, newDensityDpi: Int) {
+        if (newWidth <= 0 || newHeight <= 0) return
+        if (newWidth == screenWidth && newHeight == screenHeight && newDensityDpi == screenDensityDpi) {
+            return
+        }
+
         captureHandler.post {
-            val sampled = readSinglePixelAt(point.x, point.y)
-            mainHandler.post { callback(sampled) }
+            screenWidth = newWidth
+            screenHeight = newHeight
+            screenDensityDpi = newDensityDpi
+
+            val oldReader = imageReader
+            val newReader = ImageReader.newInstance(newWidth, newHeight, PixelFormat.RGBA_8888, 2)
+            imageReader = newReader
+
+            virtualDisplay?.resize(newWidth, newHeight, newDensityDpi)
+            virtualDisplay?.surface = newReader.surface
+            oldReader?.close()
         }
     }
 
     /**
-     * Starts the 150ms background pixel comparison loop.
+     * Samples a single pixel from the latest VirtualDisplay frame at [point],
+     * retrying briefly if the VirtualDisplay has not pushed a fresh frame yet.
      */
+    fun samplePixelOnce(point: ScreenPoint, callback: (RgbColor?) -> Unit) {
+        targetPoint = point
+        sampleWithRetry(point, attemptsRemaining = 6, callback = callback)
+    }
+
+    private fun sampleWithRetry(
+        point: ScreenPoint,
+        attemptsRemaining: Int,
+        callback: (RgbColor?) -> Unit
+    ) {
+        captureHandler.post {
+            val sampled = readSinglePixelAt(point.x, point.y)
+            if (sampled != null || attemptsRemaining <= 1) {
+                mainHandler.post { callback(sampled) }
+            } else {
+                captureHandler.postDelayed({
+                    sampleWithRetry(point, attemptsRemaining - 1, callback)
+                }, 45L)
+            }
+        }
+    }
+
     fun startMonitoring(
         point: ScreenPoint,
         expectedHealthyColor: RgbColor,
@@ -109,7 +144,6 @@ class ScreenPixelMonitor(
         try {
             mediaProjection.unregisterCallback(projectionCallback)
         } catch (_: IllegalStateException) {
-            // Projection already stopped
         }
         virtualDisplay?.release()
         virtualDisplay = null
@@ -142,10 +176,6 @@ class ScreenPixelMonitor(
         }
     }
 
-    /**
-     * Acquires the latest Image frame, indexes directly into the RGBA byte buffer at (x, y),
-     * and immediately closes the Image so the ImageReader buffer never stalls.
-     */
     private fun readSinglePixelAt(rawX: Int, rawY: Int): RgbColor? {
         val reader = imageReader ?: return null
         val image = try {

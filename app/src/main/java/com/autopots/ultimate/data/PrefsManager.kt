@@ -45,6 +45,15 @@ class PrefsManager(context: Context) {
         )
     }
 
+    fun clearHealthyColor() {
+        prefs.edit()
+            .remove(KEY_HP_R)
+            .remove(KEY_HP_G)
+            .remove(KEY_HP_B)
+            .putBoolean(KEY_HP_COLOR_CALIBRATED, false)
+            .apply()
+    }
+
     fun saveTapPoint(index: Int, point: ScreenPoint) {
         prefs.edit()
             .putInt("${KEY_TAP_X_PREFIX}$index", point.x)
@@ -70,18 +79,28 @@ class PrefsManager(context: Context) {
     }
 
     fun getAllTapTargets(screenWidth: Int, screenHeight: Int): List<TapTarget> {
-        val baseY = (screenHeight * 0.72f).toInt()
-        val spacing = (screenWidth * 0.16f).toInt()
-        val startX = (screenWidth * 0.56f).toInt()
+        val baseY = (screenHeight * 0.28f).toInt()
+        val spacing = (screenWidth * 0.10f).toInt()
+        val startX = (screenWidth * 0.44f).toInt()
 
         return (1..3).map { index ->
-            val defaultX = (startX + (index - 1) * spacing).coerceIn(60, screenWidth - 60)
+            val defaultX = (startX + (index - 1) * spacing).coerceIn(60, (screenWidth - 60).coerceAtLeast(60))
             TapTarget(
                 index = index,
                 point = getTapPoint(index, defaultX, baseY),
                 enabled = isTapEnabled(index)
             )
         }
+    }
+
+    fun saveCrosshairScale(scale: Float) {
+        prefs.edit()
+            .putFloat(KEY_CROSSHAIR_SCALE, scale.coerceIn(MIN_SCALE, MAX_SCALE))
+            .apply()
+    }
+
+    fun getCrosshairScale(): Float {
+        return prefs.getFloat(KEY_CROSSHAIR_SCALE, DEFAULT_SCALE).coerceIn(MIN_SCALE, MAX_SCALE)
     }
 
     companion object {
@@ -95,5 +114,9 @@ class PrefsManager(context: Context) {
         private const val KEY_TAP_X_PREFIX = "tap_x_"
         private const val KEY_TAP_Y_PREFIX = "tap_y_"
         private const val KEY_TAP_ENABLED_PREFIX = "tap_enabled_"
+        private const val KEY_CROSSHAIR_SCALE = "crosshair_scale"
+        const val MIN_SCALE = 0.75f
+        const val MAX_SCALE = 1.80f
+        const val DEFAULT_SCALE = 1.25f
     }
 }
