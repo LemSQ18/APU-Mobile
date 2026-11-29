@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">AutoPots Ultimate</string>
+    <string name="accessibility_service_label">AutoPots Ultimate Multi-Tap</string>
+    <string name="accessibility_service_description">Performs automated potion taps on your configured screen coordinates when your HP bar drops below the locked threshold color. No screen text or personal data is collected.</string>
+    <string name="notification_channel_name">AutoPots Overlay Monitor</string>
+    <string name="notification_title">AutoPots Ultimate Active</string>
+    <string name="notification_text">Floating control panel and screen monitor ready.</string>
+</resources>

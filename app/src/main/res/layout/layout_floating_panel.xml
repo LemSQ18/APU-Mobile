@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="232dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_floating_panel"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Draggable Header Bar -->
+    <LinearLayout
+        android:id="@+id/panelHeader"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="AutoPots"
+            android:textColor="@color/text_primary"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnCollapse"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="−"
+            android:textColor="@color/text_primary"
+            android:textSize="16sp" />
+
+        <Button
+            android:id="@+id/btnClosePanel"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:text="×"
+            android:textColor="@color/text_muted"
+            android:textSize="16sp" />
+    </LinearLayout>
+
+    <!-- Collapsible Controls Body -->
+    <LinearLayout
+        android:id="@+id/panelBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical">
+
+        <!-- Master Start / Stop Toggle -->
+        <Button
+            android:id="@+id/btnMasterToggle"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:backgroundTint="@color/accent_emerald"
+            android:text="Start"
+            android:textAllCaps="false"
+            android:textColor="@color/bg_canvas"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <!-- Show / Hide (Lock & Sample RGB) Targets Toggle -->
+        <Button
+            android:id="@+id/btnToggleTargets"
+            android:layout_width="match_parent"
+            android:layout_height="38dp"
+            android:layout_marginTop="6dp"
+            android:backgroundTint="@color/bg_surface"
+            android:text="Hide &amp; Lock Targets"
+            android:textAllCaps="false"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <!-- Individual Tap Target Checkboxes -->
+        <CheckBox
+            android:id="@+id/cbTarget1"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:layout_marginTop="8dp"
+            android:buttonTint="@color/accent_sky"
+            android:checked="true"
+            android:text="Tap Target 1"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cbTarget2"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:buttonTint="@color/accent_sky"
+            android:checked="true"
+            android:text="Tap Target 2"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <CheckBox
+            android:id="@+id/cbTarget3"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:buttonTint="@color/accent_sky"
+            android:checked="true"
+            android:text="Tap Target 3"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp" />
+
+        <!-- Sampled Healthy RGB Swatch & Status -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <View
+                android:id="@+id/viewHealthySwatch"
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:background="@color/accent_emerald" />
+
+            <TextView
+                android:id="@+id/tvStatusSummary"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="monospace"
+                android:maxLines="1"
+                android:text="Idle · Drag targets"
+                android:textColor="@color/text_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+    </LinearLayout>
+</LinearLayout>
