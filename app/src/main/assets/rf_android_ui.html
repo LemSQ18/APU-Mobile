@@ -1,0 +1,1414 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>RF Auto Spa — Mobile POS</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; background: #111215; color: #f4f4f5;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; padding-bottom: 82px;
+  }
+  .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .disp { font-family: "Barlow Condensed", "Arial Narrow", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-style: normal; font-weight: 700; letter-spacing: 0.4px; }
+
+  /* Sticky Header */
+  .hdr {
+    position: sticky; top: 0; z-index: 30; background: #14161a; border-bottom: 2px solid #b92b27;
+    padding: 0 14px; height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .brand { height: 40px; display: inline-flex; align-items: center; flex-shrink: 0; }
+  .brand-logo { display: block; height: 40px; width: auto; }
+  .newpill {
+    background: #059669; color: #fff; border: 0; border-radius: 6px;
+    height: 36px; padding: 0 12px; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  }
+  .newpill:active { background: #10b981; }
+
+  .wrap { max-width: 560px; margin: 0 auto; padding: 14px; }
+  .card { background: #181a1f; border: 1px solid #2a2e36; border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+  .cardhdr {
+    background: #b92b27; padding: 10px 14px; color: #fff;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .cardtitle { font-size: 17px; line-height: 1.1; }
+  .cardsub { font-size: 11px; color: rgba(255,255,255,0.92); }
+  .cardbody { padding: 12px; }
+
+  /* Filter & Search */
+  .fltbar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: #111215; padding: 4px; border-radius: 6px; border: 1px solid #2a2e36; margin-bottom: 10px; }
+  .flt { height: 34px; border: 0; border-radius: 5px; background: transparent; color: #a1a1aa; font-size: 11px; font-weight: 600; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .flt.on { background: #c42020; color: #fff; }
+  .searchbox { position: relative; }
+  .searchicon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: #71717a; pointer-events: none; }
+  .inp, .sel {
+    width: 100%; height: 40px; padding: 0 12px; border-radius: 6px;
+    background: #111215; border: 1px solid #2e323c; color: #f4f4f5; font-size: 13px; outline: none;
+  }
+  .inp:focus, .sel:focus { border-color: #e0352b; }
+  .inp.search { padding-left: 34px; font-size: 12px; }
+  .inp.plate { height: 44px; font-size: 16px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
+
+  /* Vehicle Class Cards with Silhouette */
+  .vgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .vcard {
+    background: #202329; border: 1px solid #2e323c; border-radius: 6px; padding: 10px;
+    text-align: left; color: #d4d4d8; cursor: pointer; transition: border-color 0.15s, background-color 0.15s;
+  }
+  .vcard.on { background: rgba(185,43,39,0.2); border-color: #e0352b; color: #fff; }
+  .vtop { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .vsvg { width: 64px; height: 28px; display: block; }
+  .vprice { font-weight: 700; font-size: 12px; color: #e4e4e7; }
+  .vcard.on .vprice { color: #ff5a4e; }
+  .vname { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vex { font-size: 10px; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+  /* Package & Service Cards */
+  .svcbtn {
+    width: 100%; background: #202329; border: 1px solid #2e323c; border-radius: 6px;
+    padding: 10px 12px; margin-bottom: 8px; color: #e4e4e7; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left;
+  }
+  .svcbtn:last-child { margin-bottom: 0; }
+  .svcbtn.on { background: rgba(185,43,39,0.2); border-color: #e0352b; color: #fff; }
+  .chk {
+    width: 20px; height: 20px; border-radius: 4px; border: 1px solid #3f4451; background: #14161a;
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: #71717a;
+  }
+  .svcbtn.on .chk { background: #c42020; border-color: #c42020; color: #fff; }
+
+  .lbl { display: block; font-size: 12px; font-weight: 500; color: #d4d4d8; margin-bottom: 4px; }
+  .itemswrap { background: #14161a; border: 1px solid #2a2e36; border-radius: 6px; padding: 8px 10px; }
+  .itemrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #252830; font-size: 12px; }
+  .itemrow:last-child { border-bottom: 0; }
+
+  .seg { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; background: #111215; padding: 4px; border-radius: 6px; border: 1px solid #2a2e36; }
+  .segbtn {
+    height: 36px; border: 1px solid transparent; border-radius: 5px; background: transparent;
+    color: #a1a1aa; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .segbtn.on { background: #262a33; border-color: #52525b; color: #fff; }
+  .paidbtn {
+    width: 100%; height: 42px; margin-top: 10px; border-radius: 6px;
+    background: #202329; border: 1px solid #2e323c; color: #e4e4e7;
+    font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .paidbtn.on { background: #059669; border-color: #10b981; color: #fff; }
+  .paidbtn:disabled { opacity: 0.4; }
+  .acceptbtn {
+    width: 100%; height: 46px; margin-top: 10px; border-radius: 6px; border: 0;
+    background: #c42020; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+
+  /* Ticket Cards */
+  .tcard { background: #181a1f; border: 1px solid #2a2e36; border-radius: 8px; padding: 13px; margin-bottom: 10px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .btn {
+    height: 36px; padding: 0 11px; border-radius: 6px; border: 1px solid #2e323c;
+    background: #202329; color: #e4e4e7; font-size: 12px; font-weight: 700; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  }
+  .btn.green { background: #059669; border-color: #10b981; color: #fff; }
+  .btn.fin { background: rgba(5,150,105,0.18); border-color: rgba(16,185,129,0.55); color: #6ee7b7; }
+  .btn.red { background: #c42020; border-color: #e0352b; color: #fff; }
+  .btn.icon { width: 36px; padding: 0; }
+
+  /* Bottom Nav */
+  .bnav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: #14161a; border-top: 1px solid #2a2e36;
+    display: grid; grid-template-columns: 1fr 1fr 1fr; height: 64px;
+  }
+  .bnav button {
+    background: transparent; border: 0; border-top: 2px solid transparent;
+    color: #9ca3af; font-size: 11px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  }
+  .bnav button.on { color: #fff; border-top-color: #e0352b; }
+
+  .msg { padding: 9px 11px; border-radius: 6px; font-size: 12px; margin-top: 10px; display: none; }
+  .msg.ok { display: block; background: rgba(6,78,59,0.55); border: 1px solid #065f46; color: #6ee7b7; }
+  .msg.err { display: block; background: rgba(127,29,29,0.55); border: 1px solid #991b1b; color: #fca5a5; }
+  .kpi2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .kpicard { background: #181a1f; border: 1px solid #2a2e36; border-radius: 8px; padding: 13px; }
+  .modalbg { display: none; position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.8); padding: 16px; align-items: center; justify-content: center; overflow-y: auto; }
+</style>
+</head>
+<body>
+<div class="hdr">
+  <div class="brand"><img src="data:image/png;base64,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" alt="RF Auto Spa" class="brand-logo"></div>
+  <button class="newpill" onclick="goNew()">+ New Ticket</button>
+</div>
+
+<div class="wrap">
+  <div id="offlineBar" style="display:none; margin-bottom:10px; padding:8px 11px; border-radius:6px; border:1px solid #92400e; background:rgba(120,53,15,0.35); color:#fde68a; font-size:11px; align-items:center; justify-content:space-between; gap:8px;">
+    <div id="offlineBarTxt" style="line-height:1.35;">PC offline &middot; Working locally on phone</div>
+    <button id="offlinePushBtn" class="btn green" style="height:28px; padding:0 10px; font-size:11px; flex-shrink:0;" onclick="manualPushToPc()">Push to PC</button>
+  </div>
+
+  <!-- TAB 1: PENDING CLIENT LIST -->
+  <div id="tabPending">
+    <div class="card">
+      <div class="cardhdr">
+        <span class="cardtitle disp">PENDING CLIENT LIST</span>
+        <span class="cardsub mono" id="pendSub">0 active · 0 finished</span>
+      </div>
+      <div class="cardbody">
+        <div class="fltbar">
+          <button class="flt on" id="fProc" onclick="setFilter('In Process')">In Process (<span id="cProc">0</span>)</button>
+          <button class="flt" id="fFin" onclick="setFilter('Finished')">Finished (<span id="cFin">0</span>)</button>
+          <button class="flt" id="fAll" onclick="setFilter('All')">All (<span id="cAll">0</span>)</button>
+        </div>
+        <div class="searchbox">
+          <svg class="searchicon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+          <input class="inp search" id="qSearch" placeholder="Search plate, ticket #, service..." oninput="renderPending()">
+        </div>
+      </div>
+    </div>
+
+    <div id="pendList"></div>
+
+    <div class="card">
+      <div class="cardbody row" style="flex-wrap:wrap; gap:10px;">
+        <div style="font-size:12px; color:#a1a1aa;" id="tallyTxt">0 clients · Gross &#8369;0</div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn red" onclick="openEndShift()">End Shift</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: MOBILE POS TERMINAL -->
+  <div id="tabPos" style="display:none">
+    <div class="card">
+      <div class="cardhdr">
+        <span class="cardtitle disp">01. BASIC WASH — VEHICLE CLASS</span>
+        <span class="cardsub mono" id="hdrVeh">Sedan · &#8369;200</span>
+      </div>
+      <div class="cardbody"><div class="vgrid" id="vehGrid"></div></div>
+    </div>
+
+    <div class="card">
+      <div class="cardhdr">
+        <span class="cardtitle disp" id="hdrPkgTitle">02. WASH, WAX &amp; DECON</span>
+        <span class="cardsub" id="hdrPkgVeh">Sedan</span>
+      </div>
+      <div class="cardbody" id="pkgList"></div>
+    </div>
+
+    <div class="card" id="otherCard">
+      <div class="cardhdr">
+        <span class="cardtitle disp">03. OTHER SERVICES</span>
+        <span class="cardsub">Fixed menu rates</span>
+      </div>
+      <div class="cardbody" id="otherList"></div>
+    </div>
+
+    <div class="card">
+      <div class="cardhdr">
+        <div>
+          <div class="cardtitle disp">ACTIVE TICKET</div>
+          <div style="font-size:11px; color:rgba(255,255,255,0.88); margin-top:2px;" id="activeSub">Sedan · 1 item</div>
+        </div>
+        <button class="btn" style="height:30px; background:rgba(0,0,0,0.3); border-color:rgba(255,255,255,0.2); color:#fff;" onclick="resetForm()">Reset</button>
+      </div>
+      <div class="cardbody">
+        <div style="display:grid; grid-template-columns:2fr 1fr; gap:10px; margin-bottom:12px;">
+          <div>
+            <label class="lbl">Plate Number</label>
+            <input class="inp plate mono" id="plateInp" placeholder="ABC 1234" maxlength="14" oninput="this.value=this.value.toUpperCase()">
+          </div>
+          <div>
+            <label class="lbl">Bay</label>
+            <select class="sel" id="baySel" style="height:44px;">
+              <option>Queue</option><option selected>Bay 1</option><option>Bay 2</option><option>Bay 3</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="lbl">Notes (Optional)</label>
+          <input class="inp" id="notesInp" placeholder="e.g., Heavy mud on wheel wells">
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label class="lbl" style="color:#a1a1aa;">Itemized Services</label>
+          <div id="itemizedBox" class="itemswrap"></div>
+        </div>
+
+        <label class="lbl">Payment Method</label>
+        <div class="seg">
+          <button class="segbtn on" id="pmCash" onclick="setPay('Cash')">Cash</button>
+          <button class="segbtn" id="pmGCash" onclick="setPay('GCash')">GCash</button>
+          <button class="segbtn" id="pmPend" onclick="setPay('Pending')">Pending</button>
+        </div>
+        <button class="paidbtn" id="paidBtn" onclick="togglePaid()">Mark as Paid</button>
+
+        <div class="row" style="margin-top:14px; padding-top:12px; border-top:1px solid #2a2e36;">
+          <span style="color:#a1a1aa; font-size:12px;">Live Total</span>
+          <span class="mono" style="font-size:24px; font-weight:800; color:#fff;" id="posTotal">&#8369;200</span>
+        </div>
+        <div class="msg" id="posMsg"></div>
+        <button class="acceptbtn" onclick="submitTicket()">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: SHIFT SUMMARY & PC WI-FI SYNC -->
+  <div id="tabSummary" style="display:none">
+    <div class="kpi2">
+      <div class="kpicard"><div style="font-size:11px; color:#a1a1aa;">Shift Gross Total</div><div class="mono" style="font-size:20px; font-weight:800; margin-top:4px;" id="sGross">&#8369;0</div></div>
+      <div class="kpicard"><div style="font-size:11px; color:#a1a1aa;">Cash Collected</div><div class="mono" style="font-size:20px; font-weight:800; color:#34d399; margin-top:4px;" id="sCash">&#8369;0</div></div>
+      <div class="kpicard"><div style="font-size:11px; color:#a1a1aa;">GCash Collected</div><div class="mono" style="font-size:20px; font-weight:800; color:#38bdf8; margin-top:4px;" id="sGcash">&#8369;0</div></div>
+      <div class="kpicard"><div style="font-size:11px; color:#a1a1aa;">Unpaid / Pending</div><div class="mono" style="font-size:20px; font-weight:800; color:#fbbf24; margin-top:4px;" id="sUnpaid">&#8369;0</div></div>
+    </div>
+    <div class="card">
+      <div class="cardhdr"><span class="cardtitle disp">SERVICES RENDERED TODAY</span></div>
+      <div class="cardbody" id="svcSummary"></div>
+    </div>
+    <div class="card">
+      <div class="cardhdr">
+        <span class="cardtitle disp">THIS WEEK&apos;S SUMMARY</span>
+        <span class="mono" id="wkTotalHdr" style="font-size:12px; font-weight:700; color:#ffe4e2;">&#8369;0</span>
+      </div>
+      <div class="cardbody" id="weeklySummary"></div>
+    </div>
+    <div class="card">
+      <div class="cardhdr"><span class="cardtitle disp">PC WI-FI SYNC</span></div>
+      <div class="cardbody">
+        <label class="lbl">Shop PC Server URL (auto-filled when opened from PC Wi-Fi)</label>
+        <div class="row">
+          <input class="inp mono" id="lanUrl" placeholder="http://192.168.1.10:8080" style="font-size:12px;">
+          <button class="btn red" onclick="saveLanUrl()" style="flex-shrink:0;">Save &amp; Sync</button>
+        </div>
+        <div id="syncNote" style="margin-top:8px; font-size:11px; color:#9ca3af;"></div>
+        <div style="margin-top:8px; font-size:11px; color:#71717a; line-height:1.45;">
+          Works even when the PC is off: tickets &amp; updates stay saved on your phone and automatically push to the PC as soon as it comes online.
+        </div>
+      </div>
+    </div>
+    <button class="btn red" style="width:100%; height:44px; font-size:14px;" onclick="openEndShift()">End Shift &amp; Clear All</button>
+  </div>
+</div>
+
+<!-- Thermal Receipt Modal -->
+<div class="modalbg" id="receiptModal" onclick="closeReceipt()">
+  <div class="card" style="width:100%; max-width:350px; padding:18px;" onclick="event.stopPropagation()">
+    <div style="text-align:center; border-bottom:1px dashed #2e323c; padding-bottom:12px; margin-bottom:12px;">
+      <img src="data:image/png;base64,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" alt="RF Auto Spa" style="display:block; height:38px; width:auto; margin:0 auto 4px auto;">
+      <div class="mono" style="font-size:11px; color:#a1a1aa; margin-top:3px;" id="rcpNum">RF-0101</div>
+    </div>
+    <div id="rcpMeta" style="font-size:12px; color:#d4d4d8; space-y:4px;"></div>
+    <div id="rcpItems" style="border-top:1px dashed #2e323c; border-bottom:1px dashed #2e323c; padding:10px 0; margin:10px 0; font-size:12px;"></div>
+    <div class="row" style="margin-bottom:14px;">
+      <span style="font-size:12px; font-weight:600; color:#a1a1aa;">TOTAL</span>
+      <span class="mono" style="font-size:22px; font-weight:800; color:#fff;" id="rcpTotal">&#8369;0</span>
+    </div>
+    <button class="btn" style="width:100%; height:40px;" onclick="closeReceipt()">Close</button>
+  </div>
+</div>
+
+<!-- End Shift Modal -->
+<div class="modalbg" id="endShiftModal" onclick="closeEndShift()">
+  <div class="card" style="width:100%; max-width:420px; margin:auto;" onclick="event.stopPropagation()">
+    <div class="cardhdr">
+      <span class="cardtitle disp" id="endShiftTitle">SHIFT ENDED &amp; CLEARED</span>
+      <button class="btn" style="height:28px; background:rgba(0,0,0,0.3); border-color:rgba(255,255,255,0.2); color:#fff;" onclick="closeEndShift()">Close</button>
+    </div>
+    <div class="cardbody" id="endShiftBody" style="max-height:75vh; overflow-y:auto;"></div>
+  </div>
+</div>
+
+<!-- Start New Shift Modal -->
+<div class="modalbg" id="newShiftModal" onclick="closeNewShift()">
+  <div class="card" style="width:100%; max-width:360px; margin:auto;" onclick="event.stopPropagation()">
+    <div class="cardhdr"><span class="cardtitle disp">START NEW SHIFT?</span></div>
+    <div class="cardbody">
+      <p style="margin:0 0 14px 0; font-size:13px; color:#d4d4d8; line-height:1.45;">
+        This will archive the current shift tickets and clear the Pending Client List to start a fresh shift.
+      </p>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button class="btn" onclick="closeNewShift()">Cancel</button>
+        <button class="btn green" onclick="confirmNewShift()">Confirm New Shift</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="bnav">
+  <button id="bnPend" class="on" onclick="setTab('pending')">
+    <svg style="width:17px;height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg>
+    <span>Pending (<span id="bnCnt">0</span>)</span>
+  </button>
+  <button id="bnPos" onclick="setTab('pos')">
+    <svg style="width:17px;height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+    <span>POS Terminal</span>
+  </button>
+  <button id="bnSum" onclick="setTab('summary')">
+    <svg style="width:17px;height:17px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+    <span>Shift Summary</span>
+  </button>
+</div>
+
+<script>
+var VEHICLES = [{ id:"hatchback", label:"Hatchback", examples:"Wigo, Brio, Mirage", basic:180, igc:200, soft99:450 },{ id:"sedan", label:"Sedan", examples:"Vios, City, Civic", basic:200, igc:220, soft99:550 },{ id:"crossover", label:"Crossover", examples:"Raize, HRV, Territory", basic:225, igc:250, soft99:585 },{ id:"mid_suv", label:"Mid-Sized SUV", examples:"CR-V, RAV4, Tucson", basic:250, igc:290, soft99:640 },{ id:"suv", label:"SUV", examples:"Fortuner, Montero, Everest", basic:280, igc:350, soft99:720 },{ id:"full_suv", label:"Full-Sized SUV", examples:"Land Cruiser, Patrol", basic:310, igc:385, soft99:820 },{ id:"pickup", label:"Pick-Up", examples:"Hilux, Ranger, Strada", basic:300, igc:385, soft99:800 },{ id:"van", label:"Van", examples:"Hiace, Urvan, Starex", basic:360, igc:450, soft99:1000 },{ id:"moto_regular", label:"Motorcycle (Regular)", examples:"Scooter, Underbone, 110-250cc", basic:140, igc:200, soft99:250, rupes:400, graphene:3000, isMoto:true },{ id:"moto_big", label:"Motorcycle (Big Bike)", examples:"400cc+, Sportbike, Cruiser", basic:200, igc:250, soft99:350, rupes:450, graphene:6000, isMoto:true }];
+var DECONS = [{ id:"decon_small", name:"Premium / 8-Step Decon Wash", tierLabel:"Small", desc:"Includes double wash, asphalt removal, engine wash & spray wax", price:2000 },{ id:"decon_medium", name:"Premium / 8-Step Decon Wash", tierLabel:"Medium", desc:"Includes double wash, asphalt removal, engine wash & spray wax", price:2500 }];
+var OTHERS = [{ id:"bac_to_zero", name:"Bac-To-Zero", category:"Interior", note:"1 min", price:500 },{ id:"glass_acid_rain", name:"Glass Acid Rain Removal", category:"Exterior", note:"", price:1200 },{ id:"headlight_polish", name:"Headlight Polishing", category:"Exterior", note:"per headlight", price:500 },{ id:"asphalt_removal", name:"Asphalt Removal", category:"Exterior", note:"", price:700 },{ id:"black_trim", name:"Black Trim Restorer", category:"Exterior", note:"", price:500 },{ id:"engine_wash", name:"Engine Wash", category:"Engine", note:"", price:700 }];
+var SEL_VEH = "sedan";
+var SEL_PKGS = { basic_wash: 1 };
+var SEL_OTH = {};
+var PAY = "Cash";
+var PAID = false;
+var FILTER = "In Process";
+var TICKETS = [];
+var SEQ = 100;
+var SHIFT_ENDED = null;
+var WEEKLY_CLOSED = {};
+var SERVER_WEEKLY = null;
+var OUTBOX = [];
+var FLUSHING = false;
+var PC_ONLINE = false;
+var SIM_OFFLINE = (window.location.search.indexOf("pcOffline=1") >= 0);
+var SYNC_HOLD_UNTIL = 0;
+
+var LAST_STATE_SIG = "";
+var LAN_URL = "";
+try {
+  TICKETS = JSON.parse(localStorage.getItem("rf_android_tickets") || "[]");
+  SEQ = Number(localStorage.getItem("rf_android_seq") || "100");
+  WEEKLY_CLOSED = JSON.parse(localStorage.getItem("rf_android_weekly_closed") || "{}") || {};
+  OUTBOX = JSON.parse(localStorage.getItem("rf_android_outbox") || "[]") || [];
+  if (!Array.isArray(OUTBOX)) OUTBOX = [];
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+    LAN_URL = window.location.origin;
+    localStorage.setItem("rf_android_lan", LAN_URL);
+  } else {
+    LAN_URL = (localStorage.getItem("rf_android_lan") || "").trim();
+  }
+  document.getElementById("lanUrl").value = LAN_URL;
+} catch(e) {}
+
+window.addEventListener("message", function(ev) {
+  if (!ev || !ev.data || ev.data.type !== "SIM_PC_OFFLINE") return;
+  SIM_OFFLINE = !!ev.data.offline;
+  if (SIM_OFFLINE) {
+    PC_ONLINE = false;
+    setSyncNote("PC offline (simulated) — saving locally on phone.", false);
+    updateSyncBanner();
+  } else {
+    setSyncNote("PC back online — syncing queued data...", true);
+    updateSyncBanner();
+    pullFromServer();
+  }
+});
+
+function nowHHMM() {
+  var d = new Date(), h = d.getHours(), m = d.getMinutes();
+  return (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+}
+function fmtEndTime(info) {
+  if (!info) return "";
+  if (info.time) return info.time;
+  try {
+    if (info.endedAt) return new Date(info.endedAt).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" });
+  } catch(e) {}
+  return "";
+}
+
+function vehSvg(id, active) {
+  var body = active ? "#e4e4e7" : "#8a8f98";
+  var cabin = active ? "#181a1f" : "#111215";
+  var wheel = "#111215";
+  var rim = active ? "#e0352b" : "#52525b";
+  if (id === "hatchback") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M16 36H104C106 36 107 34 107 31V27C107 24 102 22 92 21L75 11C69 8 56 8 44 9C33 10 24 17 19 25L14 29C12 31 13 36 16 36Z" fill="' + body + '"/><path d="M44 12H69L83 21H36L44 12Z" fill="' + cabin + '"/><circle cx="33" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="88" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "sedan") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M12 36H108C110 36 111 34 111 31V26C111 23 105 21 93 20L76 11C68 8 52 8 42 10L26 20L13 24C10 25 9 36 12 36Z" fill="' + body + '"/><path d="M44 12H71L84 20H34L44 12Z" fill="' + cabin + '"/><circle cx="31" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="90" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "crossover") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M13 35H107C109 35 110 33 110 29V24C110 21 104 19 93 18L76 9C67 6 48 6 38 9L23 19L14 23C11 25 11 35 13 35Z" fill="' + body + '"/><path d="M40 10H72L86 18H31L40 10Z" fill="' + cabin + '"/><circle cx="31" cy="37" r="9.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="89" cy="37" r="9.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "mid_suv") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M13 35H108C110 35 111 33 111 29V23C111 20 104 18 93 17L77 8C69 6 42 6 30 8L20 18L13 22C11 24 11 35 13 35Z" fill="' + body + '"/><path d="M32 10H73L87 18H26L32 10Z" fill="' + cabin + '"/><circle cx="31" cy="37" r="10" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="90" cy="37" r="10" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "suv") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M12 35H109C111 35 112 33 112 29V22C112 19 105 17 94 16L79 7C70 5 35 5 22 7L14 18L11 23C10 26 10 35 12 35Z" fill="' + body + '"/><path d="M24 9H75L88 17H19L24 9Z" fill="' + cabin + '"/><circle cx="30" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="91" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "full_suv") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M8 35H112C114 35 115 33 115 29V21C115 18 108 16 97 15L83 6C74 4 28 4 15 6L9 17L7 23C6 26 6 35 8 35Z" fill="' + body + '"/><path d="M17 8H79L92 16H13L17 8Z" fill="' + cabin + '"/><circle cx="28" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="93" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "pickup") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M9 35H111C113 35 114 33 114 29V22C114 19 107 17 96 16L80 7H46L44 19H10C8 19 7 21 7 24V31C7 34 8 35 9 35Z" fill="' + body + '"/><path d="M49 10H77L90 17H49V10Z" fill="' + cabin + '"/><circle cx="29" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="92" cy="37" r="10.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "moto_regular") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M25 35L31 23C33 19 37 18 42 18H51L56 26H71L78 15L70 11H79L85 21L94 34H85L79 25H54L46 35H25Z" fill="' + body + '"/><path d="M40 16H55L58 20H37L40 16Z" fill="' + cabin + '"/><circle cx="30" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="90" cy="37" r="9" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  if (id === "moto_big") {
+    return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M18 24L39 22L53 16C60 13 70 13 78 16L94 21L89 29L74 33H47L34 28L18 24Z" fill="' + body + '"/><path d="M56 17L76 17L82 22H52L56 17Z" fill="' + cabin + '"/><circle cx="29" cy="37" r="10" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="91" cy="37" r="10" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+  }
+  return '<svg viewBox="0 0 120 52" fill="none" class="vsvg"><path d="M11 36H109C112 36 113 34 113 30V20C113 14 107 6 95 6H22C15 6 11 10 10 17L9 31C9 34 10 36 11 36Z" fill="' + body + '"/><path d="M18 9H93C101 9 105 14 106 18H16L18 9Z" fill="' + cabin + '"/><circle cx="31" cy="37" r="9.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/><circle cx="90" cy="37" r="9.5" fill="' + wheel + '" stroke="' + rim + '" stroke-width="2.5"/></svg>';
+}
+
+function getLanBase() {
+  var inp = document.getElementById("lanUrl");
+  return (inp ? inp.value : LAN_URL || "").trim().replace(/\/$/, "");
+}
+function setSyncNote(txt, ok) {
+  var el = document.getElementById("syncNote");
+  if (!el) return;
+  el.style.color = ok ? "#34d399" : "#9ca3af";
+  el.innerHTML = esc(txt);
+}
+function saveLocal() {
+  try {
+    localStorage.setItem("rf_android_tickets", JSON.stringify(TICKETS));
+    localStorage.setItem("rf_android_seq", String(SEQ));
+    localStorage.setItem("rf_android_weekly_closed", JSON.stringify(WEEKLY_CLOSED));
+    localStorage.setItem("rf_android_outbox", JSON.stringify(OUTBOX));
+  } catch(e) {}
+}
+function updateSyncBanner() {
+  var bar = document.getElementById("offlineBar");
+  var txt = document.getElementById("offlineBarTxt");
+  var btn = document.getElementById("offlinePushBtn");
+  if (!bar || !txt || !btn) return;
+  var base = getLanBase();
+  var qLen = OUTBOX.length;
+  if (!SIM_OFFLINE && PC_ONLINE && qLen === 0 && base) {
+    bar.style.display = "none";
+    return;
+  }
+  bar.style.display = "flex";
+  if (!base) {
+    bar.style.borderColor = "#3f4451";
+    bar.style.background = "rgba(32,35,41,0.9)";
+    bar.style.color = "#d4d4d8";
+    txt.innerHTML = "<b>Offline Phone Mode</b>" + (qLen > 0 ? " &middot; <b>" + qLen + "</b> queued for PC" : " &middot; Set PC link in Shift Summary to sync");
+    btn.innerHTML = "Set PC IP";
+    btn.className = "btn";
+    btn.style.height = "28px";
+    btn.onclick = function() { setTab("summary"); };
+    return;
+  }
+  btn.onclick = manualPushToPc;
+  if (qLen > 0) {
+    bar.style.borderColor = FLUSHING ? "#065f46" : "#b45309";
+    bar.style.background = FLUSHING ? "rgba(6,78,59,0.45)" : "rgba(120,53,15,0.4)";
+    bar.style.color = FLUSHING ? "#6ee7b7" : "#fde68a";
+    txt.innerHTML = (SIM_OFFLINE ? "<b>PC Offline (Simulated)</b>" : (FLUSHING ? "<b>Syncing to PC...</b>" : "<b>PC Offline</b>")) +
+      " &middot; <b>" + qLen + "</b> pending update" + (qLen === 1 ? "" : "s") + " saved on phone";
+    btn.innerHTML = FLUSHING ? "Syncing..." : "Push to PC";
+    btn.className = "btn green";
+    btn.style.height = "28px";
+  } else {
+    bar.style.borderColor = "#92400e";
+    bar.style.background = "rgba(120,53,15,0.3)";
+    bar.style.color = "#fde68a";
+    txt.innerHTML = (SIM_OFFLINE ? "<b>PC Offline (Simulated)</b>" : "<b>Waiting for PC</b>") + " &middot; Changes saved on phone &amp; auto-sync when online";
+    btn.innerHTML = "Retry Sync";
+    btn.className = "btn";
+    btn.style.height = "28px";
+  }
+}
+function queueOp(op) {
+  op.opId = "op_" + Date.now() + "_" + Math.floor(Math.random() * 10000);
+  if (op.type === "void") {
+    var hasLocalCreate = OUTBOX.some(function(x){ return x.type === "create" && x.ticketId === op.ticketId; });
+    if (hasLocalCreate) {
+      OUTBOX = OUTBOX.filter(function(x){ return x.ticketId !== op.ticketId; });
+      saveLocal();
+      updateSyncBanner();
+      return;
+    }
+  }
+  OUTBOX.push(op);
+  saveLocal();
+  updateSyncBanner();
+}
+function manualPushToPc() {
+  if (SIM_OFFLINE) {
+    setSyncNote("PC is currently simulated offline. Turn PC Online to push queued items.", false);
+    updateSyncBanner();
+    return;
+  }
+  pullFromServer();
+}
+function saveLanUrl() {
+  LAN_URL = getLanBase();
+  try { localStorage.setItem("rf_android_lan", LAN_URL); } catch(e) {}
+  if (LAN_URL) {
+    setSyncNote("Connecting to " + LAN_URL + " ...", false);
+    pullFromServer();
+  } else {
+    setSyncNote("Offline local mode (no PC URL set).", false);
+  }
+}
+function mapServerTicket(s) {
+  var items = Array.isArray(s.items) ? s.items : [];
+  var svcStr = s.services || items.map(function(i){ return i.name; }).join(" · ");
+  var tStr = s.time || (s.createdAt ? new Date(s.createdAt).toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }) : "");
+  return {
+    id: s.id,
+    ticketNumber: s.ticketNumber || "RF-0100",
+    time: tStr,
+    plate: s.plateNumber || s.plate || "",
+    vehicleSize: s.vehicleSize || "sedan",
+    vehicle: s.vehicleLabel || s.vehicle || "Sedan",
+    bay: s.bay || "Bay 1",
+    items: items,
+    services: svcStr,
+    paymentMethod: s.paymentMethod || "Cash",
+    paymentStatus: s.paymentStatus || "Unpaid",
+    queueStatus: s.queueStatus === "Finished" ? "Finished" : "In Process",
+    total: Number(s.total) || 0,
+    notes: s.notes || "",
+    source: s.source || "PC POS"
+  };
+}
+function applyServerPricing(p) {
+  if (!p) return;
+  var changed = false;
+  if (Array.isArray(p.vehicles) && p.vehicles.length) {
+    var before = JSON.stringify(VEHICLES);
+    p.vehicles.forEach(function(sv) {
+      if (!sv || !sv.id) return;
+      VEHICLES.forEach(function(lv) {
+        if (lv.id === sv.id) {
+          lv.basic = Number(sv.basic) || lv.basic;
+          lv.igc = Number(sv.igc) || lv.igc;
+          lv.soft99 = Number(sv.soft99) || lv.soft99;
+          if (lv.isMoto) {
+            if (sv.rupes !== undefined) lv.rupes = Number(sv.rupes) || lv.rupes;
+            if (sv.graphene !== undefined) lv.graphene = Number(sv.graphene) || lv.graphene;
+          }
+        }
+      });
+    });
+    if (JSON.stringify(VEHICLES) !== before) changed = true;
+  }
+  if (Array.isArray(p.decons) && p.decons.length === DECONS.length) {
+    if (JSON.stringify(DECONS) !== JSON.stringify(p.decons)) { DECONS = p.decons; changed = true; }
+  }
+  if (Array.isArray(p.others) && p.others.length === OTHERS.length) {
+    if (JSON.stringify(OTHERS) !== JSON.stringify(p.others)) { OTHERS = p.others; changed = true; }
+  }
+  if (changed && document.getElementById("tabPos").style.display !== "none") {
+    renderPos();
+  }
+}
+function flushOutbox(onDone) {
+  var base = getLanBase();
+  if (FLUSHING) { if (onDone) onDone(false); return; }
+  if (SIM_OFFLINE || !base || typeof fetch !== "function") {
+    PC_ONLINE = false;
+    updateSyncBanner();
+    if (onDone) onDone(false);
+    return;
+  }
+  if (OUTBOX.length === 0) {
+    updateSyncBanner();
+    if (onDone) onDone(true);
+    return;
+  }
+  FLUSHING = true;
+  updateSyncBanner();
+
+  function step() {
+    if (SIM_OFFLINE || !getLanBase()) {
+      FLUSHING = false;
+      PC_ONLINE = false;
+      updateSyncBanner();
+      if (onDone) onDone(false);
+      return;
+    }
+    if (OUTBOX.length === 0) {
+      FLUSHING = false;
+      PC_ONLINE = true;
+      updateSyncBanner();
+      setSyncNote("All queued phone data pushed to PC (" + base + ")", true);
+      if (onDone) onDone(true);
+      return;
+    }
+    var op = OUTBOX[0];
+    var path = "/api/tickets";
+    var method = "POST";
+    var bodyObj = op.body;
+    if (op.type === "patch") {
+      path = "/api/tickets/" + encodeURIComponent(op.ticketId);
+      method = "PATCH";
+    } else if (op.type === "void") {
+      path = "/api/tickets/" + encodeURIComponent(op.ticketId);
+      method = "DELETE";
+      bodyObj = undefined;
+    } else if (op.type === "end_shift") {
+      path = "/api/shift/end";
+      method = "POST";
+    }
+    fetch(base + path, {
+      method: method,
+      headers: bodyObj !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: bodyObj !== undefined ? JSON.stringify(bodyObj) : undefined
+    }).then(function(r) {
+      if (!r) throw new Error("No response");
+      if (r.status === 404 && (op.type === "patch" || op.type === "void")) {
+        return { ok: true, dropped: true };
+      }
+      if (r.status === 409 && op.type === "end_shift") {
+        return { ok: false, dropOnReject: true };
+      }
+      if (!r.ok && r.status >= 500) throw new Error("Server error");
+      return r.json().catch(function(){ return { ok: r.ok }; });
+    }).then(function(d) {
+      PC_ONLINE = true;
+      if (d && d.ok === false && op.type === "end_shift") {
+        OUTBOX.shift();
+        saveLocal();
+        FLUSHING = false;
+        updateSyncBanner();
+        if (onDone) onDone(true);
+        return;
+      }
+      OUTBOX.shift();
+      saveLocal();
+      updateSyncBanner();
+      step();
+    }).catch(function() {
+      FLUSHING = false;
+      PC_ONLINE = false;
+      setSyncNote("PC offline — " + OUTBOX.length + " update(s) saved on phone.", false);
+      updateSyncBanner();
+      if (onDone) onDone(false);
+    });
+  }
+  step();
+}
+
+function pullFromServerNow() {
+  var base = getLanBase();
+  if (SIM_OFFLINE || !base || typeof fetch !== "function" || OUTBOX.length > 0) {
+    updateSyncBanner();
+    return;
+  }
+  var reqStarted = Date.now();
+  fetch(base + "/api/tickets", { cache: "no-store" })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(data){
+      if (!data || SIM_OFFLINE || OUTBOX.length > 0 || reqStarted < SYNC_HOLD_UNTIL || Date.now() < SYNC_HOLD_UNTIL) return;
+      PC_ONLINE = true;
+      if (data.pricing) applyServerPricing(data.pricing);
+      if (Array.isArray(data.tickets)) {
+        var nextTickets = data.tickets.map(mapServerTicket);
+        var nextEnd = ("shiftEnded" in data) ? (data.shiftEnded || null) : SHIFT_ENDED;
+        var nextWeekly = data.weeklySummary || null;
+        var sig = JSON.stringify({ t: nextTickets, e: nextEnd, w: nextWeekly });
+        TICKETS = nextTickets;
+        SHIFT_ENDED = nextEnd;
+        if (nextWeekly) SERVER_WEEKLY = nextWeekly;
+        saveLocal();
+        if (sig !== LAST_STATE_SIG) {
+          LAST_STATE_SIG = sig;
+          renderPending();
+          renderSummary();
+        }
+        setSyncNote("Synced with PC (" + base + ")", true);
+        updateSyncBanner();
+      }
+    })
+    .catch(function(){
+      PC_ONLINE = false;
+      setSyncNote("Could not reach " + base + " — saving on phone until PC is online.", false);
+      updateSyncBanner();
+    });
+}
+
+function pullFromServer() {
+  var base = getLanBase();
+  if (SIM_OFFLINE) {
+    PC_ONLINE = false;
+    setSyncNote("PC offline (simulated) — saving locally on phone.", false);
+    updateSyncBanner();
+    return;
+  }
+  if (!base || typeof fetch !== "function") {
+    PC_ONLINE = false;
+    updateSyncBanner();
+    return;
+  }
+  if (OUTBOX.length > 0) {
+    flushOutbox(function(ok) {
+      if (ok && OUTBOX.length === 0) pullFromServerNow();
+    });
+    return;
+  }
+  pullFromServerNow();
+}
+
+function syncReq(path, method, payload, onDone) {
+  var base = getLanBase();
+  if (SIM_OFFLINE || !base || typeof fetch !== "function") {
+    PC_ONLINE = false;
+    updateSyncBanner();
+    if (onDone) onDone(false, null, false);
+    return;
+  }
+  try {
+    fetch(base + path, {
+      method: method,
+      headers: { "Content-Type": "application/json" },
+      body: payload !== undefined ? JSON.stringify(payload) : undefined
+    }).then(function(r){
+      if (!r) {
+        PC_ONLINE = false;
+        updateSyncBanner();
+        if (onDone) onDone(false, null, false);
+        return;
+      }
+      PC_ONLINE = true;
+      setSyncNote("Synced with PC (" + base + ")", true);
+      updateSyncBanner();
+      return r.json().then(function(d){
+        var okFlag = r.ok && (!d || d.ok !== false);
+        if (onDone) onDone(okFlag, d, true);
+      }).catch(function(){
+        if (onDone) onDone(r.ok, null, true);
+      });
+    }).catch(function(){
+      PC_ONLINE = false;
+      setSyncNote("PC offline — saving on phone until PC is online.", false);
+      updateSyncBanner();
+      if (onDone) onDone(false, null, false);
+    });
+  } catch(e) {
+    PC_ONLINE = false;
+    updateSyncBanner();
+    if (onDone) onDone(false, null, false);
+  }
+}
+function peso(n) { return "\u20B1" + Math.round(Number(n)||0).toLocaleString("en-PH"); }
+function esc(s) { return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function getVeh(id) { for (var i=0;i<VEHICLES.length;i++) if (VEHICLES[i].id===id) return VEHICLES[i]; return VEHICLES[1]; }
+
+function setTab(t) {
+  document.getElementById("tabPending").style.display = t==="pending"?"block":"none";
+  document.getElementById("tabPos").style.display = t==="pos"?"block":"none";
+  document.getElementById("tabSummary").style.display = t==="summary"?"block":"none";
+  document.getElementById("bnPend").className = t==="pending"?"on":"";
+  document.getElementById("bnPos").className = t==="pos"?"on":"";
+  document.getElementById("bnSum").className = t==="summary"?"on":"";
+  if (t==="pending") renderPending();
+  if (t==="pos") renderPos();
+  if (t==="summary") renderSummary();
+}
+function goNew() { resetForm(); setTab("pos"); }
+function setFilter(f) {
+  FILTER = f;
+  document.getElementById("fProc").className = "flt" + (f==="In Process"?" on":"");
+  document.getElementById("fFin").className = "flt" + (f==="Finished"?" on":"");
+  document.getElementById("fAll").className = "flt" + (f==="All"?" on":"");
+  renderPending();
+}
+function setPay(m) {
+  PAY = m; if (m==="Pending") PAID = false;
+  document.getElementById("pmCash").className = "segbtn" + (m==="Cash"?" on":"");
+  document.getElementById("pmGCash").className = "segbtn" + (m==="GCash"?" on":"");
+  document.getElementById("pmPend").className = "segbtn" + (m==="Pending"?" on":"");
+  renderPaidBtn();
+}
+function togglePaid() { if (PAY==="Pending") return; PAID = !PAID; renderPaidBtn(); }
+function renderPaidBtn() {
+  var b = document.getElementById("paidBtn");
+  b.disabled = (PAY==="Pending");
+  b.className = "paidbtn" + (PAID && PAY!=="Pending" ? " on" : "");
+  b.innerHTML = (PAID && PAY!=="Pending") ? "Marked as Paid" : "Mark as Paid";
+}
+function resetForm() {
+  SEL_PKGS = { basic_wash: 1 }; SEL_OTH = {};
+  document.getElementById("plateInp").value = "";
+  document.getElementById("notesInp").value = "";
+  document.getElementById("baySel").value = "Bay 1";
+  document.getElementById("posMsg").className = "msg";
+  setPay("Cash"); PAID = false; renderPaidBtn(); renderPos();
+}
+function rmItem(id) {
+  delete SEL_PKGS[id];
+  delete SEL_OTH[id];
+  renderPos();
+}
+function selVeh(id) {
+  var prevMoto = !!getVeh(SEL_VEH).isMoto;
+  SEL_VEH = id;
+  var nextMoto = !!getVeh(SEL_VEH).isMoto;
+  if (prevMoto !== nextMoto) {
+    SEL_PKGS = { basic_wash: 1 };
+    SEL_OTH = {};
+  }
+  renderPos();
+}
+function chosenItems() {
+  var v = getVeh(SEL_VEH), list = [];
+  if (v.isMoto) {
+    var motoTag = (v.id === "moto_big") ? "Big Bike" : "Regular";
+    if (SEL_PKGS.basic_wash) list.push({ id:"basic_wash", name:"Wash ("+motoTag+")", category:"Motorcycle Wash", price:v.basic });
+    if (SEL_PKGS.igc_wax) list.push({ id:"igc_wax", name:"Spray Wax ("+motoTag+")", category:"Protection", price:v.igc });
+    if (SEL_PKGS.soft99_polish) list.push({ id:"soft99_polish", name:"Machine Wax ("+motoTag+")", category:"Wax Finish", price:v.soft99 });
+    if (SEL_PKGS.moto_rupes) list.push({ id:"moto_rupes", name:"Rupes One-Step Polish ("+motoTag+")", category:"Detailing", price:v.rupes });
+    if (SEL_PKGS.moto_graphene) list.push({ id:"moto_graphene", name:"Graphene Coating ("+motoTag+")", category:"Coating", price:v.graphene });
+    return list;
+  }
+  if (SEL_PKGS.basic_wash) list.push({ id:"basic_wash", name:"Basic Wash ("+v.label+")", category:"Core Wash", price:v.basic });
+  if (SEL_PKGS.igc_wax) list.push({ id:"igc_wax", name:"IGC Spray Wax ("+v.label+")", category:"Protection", price:v.igc });
+  if (SEL_PKGS.soft99_polish) list.push({ id:"soft99_polish", name:"Soft 99 Machine Polish ("+v.label+")", category:"Detailing", price:v.soft99 });
+  DECONS.forEach(function(d){ if (SEL_PKGS[d.id]) list.push({ id:d.id, name:d.name+" — "+d.tierLabel, category:"Decon Wash", price:d.price }); });
+  OTHERS.forEach(function(o){ if (SEL_OTH[o.id]) list.push({ id:o.id, name:o.name, category:o.category, price:o.price }); });
+  return list;
+}
+function renderPos() {
+  var v = getVeh(SEL_VEH);
+  var isMoto = !!v.isMoto;
+  document.getElementById("hdrVeh").innerHTML = esc(v.label) + " &middot; " + peso(v.basic);
+  document.getElementById("hdrPkgTitle").innerHTML = isMoto ? "02. MOTORCYCLE SERVICES" : "02. WASH, WAX &amp; DECON";
+  document.getElementById("hdrPkgVeh").innerHTML = esc(v.label);
+  var vh = "";
+  VEHICLES.forEach(function(item) {
+    var on = item.id === SEL_VEH;
+    vh += '<button type="button" class="vcard'+(on?' on':'')+'" onclick="selVeh(\''+item.id+'\')">' +
+      '<div class="vtop">' + vehSvg(item.id, on) + '<span class="vprice mono">'+peso(item.basic)+'</span></div>' +
+      '<div class="vname">'+esc(item.label)+'</div>' +
+      '<div class="vex">'+esc(item.examples)+'</div></button>';
+  });
+  document.getElementById("vehGrid").innerHTML = vh;
+
+  var chkSvg = '<svg style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+  var plusSvg = '<svg style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+
+  var pkgs = isMoto ? [
+    { id:"basic_wash", name:"Wash (" + (v.id==="moto_big"?"Big Bike":"Regular") + ")", sub:"Full motorcycle wash & dry", price:v.basic },
+    { id:"igc_wax", name:"Spray Wax (" + (v.id==="moto_big"?"Big Bike":"Regular") + ")", sub:"Protective spray wax finish", price:v.igc },
+    { id:"soft99_polish", name:"Machine Wax (" + (v.id==="moto_big"?"Big Bike":"Regular") + ")", sub:"Machine wax application", price:v.soft99 },
+    { id:"moto_rupes", name:"Rupes One-Step Polish (" + (v.id==="moto_big"?"Big Bike":"Regular") + ")", sub:"One-step paint polish & gloss", price:v.rupes },
+    { id:"moto_graphene", name:"Graphene Coating (" + (v.id==="moto_big"?"Big Bike":"Regular") + ")", sub:"Long-term graphene shield", price:v.graphene }
+  ] : [
+    { id:"basic_wash", name:"Basic Wash (" + v.label + ")", sub:"Includes vacuum and tireblack", price:v.basic },
+    { id:"igc_wax", name:"IGC Spray Wax (" + v.label + ")", sub:"Spray wax is excluded from carwash", price:v.igc },
+    { id:"soft99_polish", name:"Soft 99 Machine Polish (" + v.label + ")", sub:"Soft 99 polish is excluded from carwash", price:v.soft99 }
+  ];
+  var ph = "";
+  pkgs.forEach(function(p) {
+    var on = !!SEL_PKGS[p.id];
+    ph += '<button type="button" class="svcbtn'+(on?' on':'')+'" onclick="if(SEL_PKGS[\''+p.id+'\'])delete SEL_PKGS[\''+p.id+'\'];else SEL_PKGS[\''+p.id+'\']=1;renderPos()">' +
+      '<div style="min-width:0;"><div style="font-size:12px;font-weight:600;">'+esc(p.name)+'</div><div style="font-size:11px;color:#9ca3af;">'+esc(p.sub)+'</div></div>' +
+      '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;"><span class="mono" style="font-weight:700;font-size:13px;">'+peso(p.price)+'</span><span class="chk">'+(on?chkSvg:'')+'</span></div></button>';
+  });
+  if (!isMoto) {
+    ph += '<div style="border-top:1px solid #2a2e36; margin:10px 0;"></div>';
+    DECONS.forEach(function(d) {
+      var on = !!SEL_PKGS[d.id];
+      ph += '<button type="button" class="svcbtn'+(on?' on':'')+'" onclick="if(SEL_PKGS[\''+d.id+'\'])delete SEL_PKGS[\''+d.id+'\'];else SEL_PKGS[\''+d.id+'\']=1;renderPos()">' +
+        '<div style="min-width:0;"><div style="font-size:12px;font-weight:600;">'+esc(d.name+" — "+d.tierLabel)+'</div><div style="font-size:11px;color:#9ca3af;">'+esc(d.desc)+'</div></div>' +
+        '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;"><span class="mono" style="font-weight:700;font-size:13px;">'+peso(d.price)+'</span><span class="chk">'+(on?chkSvg:'')+'</span></div></button>';
+    });
+  }
+  document.getElementById("pkgList").innerHTML = ph;
+
+  var otherCard = document.getElementById("otherCard");
+  if (isMoto) {
+    if (otherCard) otherCard.style.display = "none";
+  } else {
+    if (otherCard) otherCard.style.display = "block";
+    var oh = "";
+    OTHERS.forEach(function(o) {
+      var on = !!SEL_OTH[o.id];
+      var subCat = o.note ? (o.category + " · " + o.note) : o.category;
+      oh += '<button type="button" class="svcbtn'+(on?' on':'')+'" onclick="if(SEL_OTH[\''+o.id+'\'])delete SEL_OTH[\''+o.id+'\'];else SEL_OTH[\''+o.id+'\']=1;renderPos()">' +
+        '<div style="min-width:0;"><div style="font-size:12px;font-weight:600;">'+esc(o.name)+'</div><div style="font-size:11px;color:#9ca3af;">'+esc(subCat)+'</div></div>' +
+        '<div style="display:flex;align-items:center;gap:10px;flex-shrink:0;"><span class="mono" style="font-weight:700;font-size:13px;">'+peso(o.price)+'</span><span class="chk">'+(on?chkSvg:plusSvg)+'</span></div></button>';
+    });
+    document.getElementById("otherList").innerHTML = oh;
+  }
+
+  var items = chosenItems(), tot = 0;
+  items.forEach(function(i){ tot += i.price; });
+  document.getElementById("activeSub").innerHTML = esc(v.label) + " &middot; " + items.length + " item" + (items.length===1?"":"s");
+
+  var trashSvg = '<svg style="width:13px;height:13px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+  if (!items.length) {
+    document.getElementById("itemizedBox").innerHTML = '<div style="text-align:center;color:#71717a;font-size:11px;padding:12px 0;">Select a wash package or service above.</div>';
+  } else {
+    document.getElementById("itemizedBox").innerHTML = items.map(function(it){
+      return '<div class="itemrow"><span style="color:#e4e4e7;">'+esc(it.name)+'</span>' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;"><span class="mono" style="font-weight:600;">'+peso(it.price)+'</span>' +
+        '<button type="button" onclick="rmItem(\''+it.id+'\')" style="background:transparent;border:0;color:#71717a;cursor:pointer;padding:2px;">'+trashSvg+'</button></div></div>';
+    }).join("");
+  }
+  document.getElementById("posTotal").innerHTML = peso(tot);
+}
+
+function submitTicket() {
+  var plate = document.getElementById("plateInp").value.trim().toUpperCase();
+  var msg = document.getElementById("posMsg");
+  if (!plate) { msg.className="msg err"; msg.innerHTML="Enter a plate number first."; return; }
+  var items = chosenItems();
+  if (!items.length) { msg.className="msg err"; msg.innerHTML="Select at least one wash package or service."; return; }
+  var v = getVeh(SEL_VEH), tot = 0;
+  items.forEach(function(i){ tot += i.price; });
+  SEQ += 1;
+  var t = {
+    id: "t_" + Date.now(),
+    ticketNumber: "RF-" + String(SEQ).padStart(4, "0"),
+    time: new Date().toLocaleTimeString([], { hour:"2-digit", minute:"2-digit" }),
+    plate: plate,
+    vehicleSize: v.id,
+    vehicle: v.label,
+    bay: document.getElementById("baySel").value,
+    items: items,
+    services: items.map(function(i){ return i.name; }).join(" · "),
+    paymentMethod: PAY,
+    paymentStatus: (PAY!=="Pending" && PAID) ? "Paid" : "Unpaid",
+    queueStatus: "In Process",
+    total: tot,
+    notes: document.getElementById("notesInp").value.trim(),
+    source: "Android Wi-Fi"
+  };
+  SYNC_HOLD_UNTIL = Date.now() + 2000;
+  SHIFT_ENDED = null;
+  TICKETS.unshift(t);
+  saveLocal();
+
+  queueOp({
+    type: "create",
+    ticketId: t.id,
+    body: {
+      id: t.id,
+      plateNumber: t.plate,
+      vehicleSize: t.vehicleSize,
+      bay: t.bay,
+      items: t.items,
+      paymentMethod: t.paymentMethod,
+      paymentStatus: t.paymentStatus,
+      notes: t.notes,
+      source: "Android Wi-Fi"
+    }
+  });
+  flushOutbox(function(ok) {
+    SYNC_HOLD_UNTIL = 0;
+    if (ok && OUTBOX.length === 0) pullFromServerNow();
+  });
+
+  resetForm();
+  setFilter("In Process");
+  setTab("pending");
+}
+
+function renderPending() {
+  var q = document.getElementById("qSearch").value.trim().toLowerCase();
+  var proc=0, fin=0, gross=0, rows=[];
+  TICKETS.forEach(function(t) {
+    gross += Number(t.total)||0;
+    if (t.queueStatus==="Finished") fin++; else proc++;
+    if (FILTER!=="All" && t.queueStatus!==FILTER) return;
+    if (q && (t.plate+" "+t.ticketNumber+" "+t.services+" "+t.vehicle).toLowerCase().indexOf(q)<0) return;
+    rows.push(t);
+  });
+  document.getElementById("cProc").innerHTML = proc;
+  document.getElementById("cFin").innerHTML = fin;
+  document.getElementById("cAll").innerHTML = TICKETS.length;
+  document.getElementById("bnCnt").innerHTML = proc;
+  document.getElementById("pendSub").innerHTML = proc + " active &middot; " + fin + " finished";
+  document.getElementById("tallyTxt").innerHTML = TICKETS.length + " clients &middot; Gross " + peso(gross) +
+    (SHIFT_ENDED ? "<div style='color:#fbbf24;font-weight:600;margin-top:2px;'>Shift ended (" + esc(SHIFT_ENDED.endedBy || "Android Wi-Fi") + " " + esc(fmtEndTime(SHIFT_ENDED)) + ")</div>" : "");
+
+  var el = document.getElementById("pendList");
+  if (!rows.length) {
+    el.innerHTML = '<div class="card"><div class="cardbody" style="text-align:center;color:#9ca3af;padding:28px;">' +
+      (TICKETS.length === 0 ? 'No clients in the Pending Client List yet.' : ('No clients in ' + esc(FILTER) + ' right now.')) +
+      '<div style="margin-top:12px;"><button class="newpill" onclick="goNew()">+ New Ticket</button></div></div></div>';
+    return;
+  }
+
+  var printSvg = '<svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>';
+  var trashSvg = '<svg style="width:14px;height:14px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>';
+
+  var h = "";
+  rows.forEach(function(k) {
+    var paid = k.paymentStatus === "Paid";
+    var isFin = k.queueStatus === "Finished";
+    h += '<div class="tcard">' +
+      '<div class="row" style="align-items:flex-start;">' +
+        '<div><div><span class="mono" style="font-size:15px;font-weight:700;color:#fff;">'+esc(k.plate)+'</span> <span style="color:#9ca3af;font-size:12px;">&middot; '+esc(k.vehicle)+'</span></div>' +
+        '<div style="font-size:11px;color:#71717a;margin-top:2px;">'+esc(k.ticketNumber)+' &middot; '+esc(k.time)+' &middot; '+esc(k.source||"PC POS")+'</div></div>' +
+        '<span class="mono" style="font-size:15px;font-weight:700;color:#fff;">'+peso(k.total)+'</span></div>' +
+      '<div style="font-size:12px;color:#d4d4d8;margin:8px 0;line-height:1.4;">'+esc(k.services)+'</div>' +
+      (k.notes ? '<div style="font-size:11px;color:#71717a;margin-bottom:6px;">Note: '+esc(k.notes)+'</div>' : '') +
+      '<div style="padding-top:8px;border-top:1px solid #252830;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div style="display:flex;gap:6px;">' +
+            '<select class="sel" style="width:82px;height:36px;font-size:12px;padding:0 6px;" onchange="chgBay(\''+k.id+'\',this.value)">' +
+              ['Queue','Bay 1','Bay 2','Bay 3'].map(function(b){return '<option'+(b===k.bay?' selected':'')+'>'+b+'</option>';}).join('') +
+            '</select>' +
+            '<select class="sel" style="width:86px;height:36px;font-size:12px;padding:0 6px;" onchange="chgPay(\''+k.id+'\',this.value)">' +
+              ['Cash','GCash','Pending'].map(function(m){return '<option'+(m===k.paymentMethod?' selected':'')+'>'+m+'</option>';}).join('') +
+            '</select>' +
+          '</div>' +
+          '<button class="btn'+(isFin?' fin':'')+'" style="min-width:78px;" onclick="togFin(\''+k.id+'\')">'+(isFin?'Reopen':'Finish')+'</button>' +
+        '</div>' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">' +
+          '<button class="btn'+(paid?' green':'')+'" onclick="togPaid(\''+k.id+'\')">'+(paid?'Paid':'Mark as Paid')+'</button>' +
+          '<div style="display:flex;gap:6px;">' +
+            '<button class="btn icon" onclick="openReceipt(\''+k.id+'\')" title="Receipt">'+printSvg+'</button>' +
+            '<button class="btn icon" onclick="delTkt(\''+k.id+'\')" style="color:#f87171;" title="Void">'+trashSvg+'</button>' +
+          '</div>' +
+        '</div>' +
+      '</div></div>';
+  });
+  el.innerHTML = h;
+}
+function chgBay(id, b) {
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  TICKETS.forEach(function(t){ if(t.id===id) t.bay=b; });
+  LAST_STATE_SIG = JSON.stringify({ t: TICKETS, e: SHIFT_ENDED });
+  saveLocal();
+  queueOp({ type: "patch", ticketId: id, body: { bay: b, source: "Android Wi-Fi" } });
+  flushOutbox(function(ok){ SYNC_HOLD_UNTIL = 0; if (ok && OUTBOX.length === 0) pullFromServerNow(); });
+}
+function chgPay(id, m) {
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  var ps = "Unpaid";
+  TICKETS.forEach(function(t){
+    if(t.id===id){
+      t.paymentMethod = m;
+      if(m==="Pending") t.paymentStatus="Unpaid";
+      ps = t.paymentStatus;
+    }
+  });
+  LAST_STATE_SIG = JSON.stringify({ t: TICKETS, e: SHIFT_ENDED });
+  saveLocal(); renderPending();
+  queueOp({ type: "patch", ticketId: id, body: { paymentMethod: m, paymentStatus: ps, source: "Android Wi-Fi" } });
+  flushOutbox(function(ok){ SYNC_HOLD_UNTIL = 0; if (ok && OUTBOX.length === 0) pullFromServerNow(); });
+}
+function togPaid(id) {
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  var patch = null;
+  TICKETS.forEach(function(t){
+    if(t.id===id){
+      t.paymentStatus = t.paymentStatus==="Paid"?"Unpaid":"Paid";
+      if(t.paymentStatus==="Paid" && t.paymentMethod==="Pending") t.paymentMethod="Cash";
+      patch = { paymentStatus: t.paymentStatus, paymentMethod: t.paymentMethod, source: "Android Wi-Fi" };
+    }
+  });
+  LAST_STATE_SIG = JSON.stringify({ t: TICKETS, e: SHIFT_ENDED });
+  saveLocal(); renderPending();
+  if (patch) {
+    queueOp({ type: "patch", ticketId: id, body: patch });
+    flushOutbox(function(ok){ SYNC_HOLD_UNTIL = 0; if (ok && OUTBOX.length === 0) pullFromServerNow(); });
+  }
+}
+function togFin(id) {
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  var nextSt = "In Process";
+  TICKETS.forEach(function(t){
+    if(t.id===id) {
+      t.queueStatus = t.queueStatus==="Finished"?"In Process":"Finished";
+      nextSt = t.queueStatus;
+    }
+  });
+  LAST_STATE_SIG = JSON.stringify({ t: TICKETS, e: SHIFT_ENDED });
+  saveLocal(); renderPending();
+  queueOp({ type: "patch", ticketId: id, body: { queueStatus: nextSt, source: "Android Wi-Fi" } });
+  flushOutbox(function(ok){ SYNC_HOLD_UNTIL = 0; if (ok && OUTBOX.length === 0) pullFromServerNow(); });
+}
+function delTkt(id) {
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  TICKETS = TICKETS.filter(function(t){ return t.id!==id; });
+  LAST_STATE_SIG = JSON.stringify({ t: TICKETS, e: SHIFT_ENDED });
+  saveLocal(); renderPending();
+  queueOp({ type: "void", ticketId: id });
+  flushOutbox(function(ok){ SYNC_HOLD_UNTIL = 0; if (ok && OUTBOX.length === 0) pullFromServerNow(); });
+}
+
+function openReceipt(id) {
+  var t = null;
+  TICKETS.forEach(function(x){ if(x.id===id) t=x; });
+  if (!t) return;
+  document.getElementById("rcpNum").innerHTML = esc(t.ticketNumber + " · " + t.time);
+  document.getElementById("rcpMeta").innerHTML =
+    '<div class="row" style="margin-bottom:4px;"><span style="color:#71717a;">Plate</span><b class="mono" style="color:#fff;">'+esc(t.plate)+'</b></div>' +
+    '<div class="row" style="margin-bottom:4px;"><span style="color:#71717a;">Vehicle</span><span>'+esc(t.vehicle)+'</span></div>' +
+    '<div class="row" style="margin-bottom:4px;"><span style="color:#71717a;">Bay</span><span>'+esc(t.bay)+'</span></div>' +
+    '<div class="row"><span style="color:#71717a;">Payment</span><span>'+esc(t.paymentStatus+" ("+t.paymentMethod+")")+'</span></div>';
+  var parts = String(t.services||"").split(" · ");
+  document.getElementById("rcpItems").innerHTML = parts.map(function(p){ return '<div style="margin-bottom:4px;">&bull; '+esc(p)+'</div>'; }).join("") +
+    (t.notes ? '<div style="font-size:11px;color:#9ca3af;margin-top:6px;">Note: '+esc(t.notes)+'</div>' : '');
+  document.getElementById("rcpTotal").innerHTML = peso(t.total);
+  document.getElementById("receiptModal").style.display = "flex";
+}
+function closeReceipt() { document.getElementById("receiptModal").style.display = "none"; }
+
+function computeStats() {
+  var gross=0, cash=0, gcash=0, unpaid=0, svc={};
+  TICKETS.forEach(function(t){
+    gross += Number(t.total)||0;
+    if (t.paymentStatus==="Paid") { if(t.paymentMethod==="GCash") gcash+=Number(t.total)||0; else cash+=Number(t.total)||0; }
+    else unpaid += Number(t.total)||0;
+    if (Array.isArray(t.items) && t.items.length) {
+      t.items.forEach(function(i){ svc[i.name] = (svc[i.name]||0) + 1; });
+    } else {
+      String(t.services||"").split(" · ").forEach(function(s){ if(s) svc[s] = (svc[s]||0) + 1; });
+    }
+  });
+  return { gross: gross, cash: cash, gcash: gcash, unpaid: unpaid, svc: svc };
+}
+
+function ymdStr(d) {
+  var m = d.getMonth() + 1, day = d.getDate();
+  return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+}
+function recordLocalWeekly(cnt, st) {
+  var k = ymdStr(new Date());
+  if (!WEEKLY_CLOSED[k]) WEEKLY_CLOSED[k] = { count: 0, gross: 0, cash: 0, gcash: 0, unpaid: 0, shifts: 0 };
+  WEEKLY_CLOSED[k].count += Number(cnt) || 0;
+  WEEKLY_CLOSED[k].gross += Number(st.gross) || 0;
+  WEEKLY_CLOSED[k].cash += Number(st.cash) || 0;
+  WEEKLY_CLOSED[k].gcash += Number(st.gcash) || 0;
+  WEEKLY_CLOSED[k].unpaid += Number(st.unpaid) || 0;
+  WEEKLY_CLOSED[k].shifts += 1;
+}
+function buildLocalWeekly() {
+  var now = new Date();
+  var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var dow = (todayMid.getDay() + 6) % 7;
+  var dayNames = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+  var shortNames = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  var monNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  var live = computeStats();
+  var days = [], totT = 0, totG = 0, totC = 0, totGc = 0, totU = 0;
+  for (var d = 0; d <= dow; d++) {
+    var dt = new Date(todayMid.getFullYear(), todayMid.getMonth(), todayMid.getDate() - (dow - d));
+    var ymd = ymdStr(dt);
+    var isToday = (d === dow);
+    var cl = WEEKLY_CLOSED[ymd] || { count: 0, gross: 0, cash: 0, gcash: 0, unpaid: 0 };
+    var cCnt = Number(cl.count) || 0;
+    var lCnt = isToday ? TICKETS.length : 0;
+    var dayT = cCnt + lCnt;
+    var dayG = (Number(cl.gross) || 0) + (isToday ? live.gross : 0);
+    var dayC = (Number(cl.cash) || 0) + (isToday ? live.cash : 0);
+    var dayGc = (Number(cl.gcash) || 0) + (isToday ? live.gcash : 0);
+    var dayU = (Number(cl.unpaid) || 0) + (isToday ? live.unpaid : 0);
+    totT += dayT; totG += dayG; totC += dayC; totGc += dayGc; totU += dayU;
+    days.push({
+      date: ymd,
+      dayName: dayNames[d],
+      shortDay: shortNames[d],
+      label: monNames[dt.getMonth()] + " " + dt.getDate(),
+      isToday: isToday,
+      tickets: dayT,
+      closedTickets: cCnt,
+      liveTickets: lCnt,
+      gross: dayG, cash: dayC, gcash: dayGc, unpaid: dayU
+    });
+  }
+  return { totalTickets: totT, totalGross: totG, totalCash: totC, totalGcash: totGc, totalUnpaid: totU, days: days };
+}
+
+function renderSummary() {
+  var st = computeStats();
+  document.getElementById("sGross").innerHTML = peso(st.gross);
+  document.getElementById("sCash").innerHTML = peso(st.cash);
+  document.getElementById("sGcash").innerHTML = peso(st.gcash);
+  document.getElementById("sUnpaid").innerHTML = peso(st.unpaid);
+  var keys = Object.keys(st.svc).sort(function(a,b){ return st.svc[b]-st.svc[a]; });
+  document.getElementById("svcSummary").innerHTML = keys.length
+    ? keys.map(function(k){ return '<div class="row" style="padding:7px 0;border-bottom:1px solid #252830;"><span>'+esc(k)+'</span><b class="mono">'+st.svc[k]+'x</b></div>'; }).join("")
+    : '<div style="color:#71717a;text-align:center;">No services logged today yet.</div>';
+
+  var wk = SERVER_WEEKLY || buildLocalWeekly();
+  var wkHdr = document.getElementById("wkTotalHdr");
+  if (wkHdr) wkHdr.innerHTML = (wk.totalTickets || 0) + ' tickets &middot; ' + peso(wk.totalGross || 0);
+  var wkEl = document.getElementById("weeklySummary");
+  if (wkEl && Array.isArray(wk.days)) {
+    var html = '<div class="kpi2" style="margin-bottom:10px;">' +
+      '<div class="kpicard" style="background:#111215;padding:9px;"><div style="font-size:10px;color:#a1a1aa;">Week Gross</div><div class="mono" style="font-size:16px;font-weight:700;">'+peso(wk.totalGross)+'</div></div>' +
+      '<div class="kpicard" style="background:#111215;padding:9px;"><div style="font-size:10px;color:#a1a1aa;">Cash / GCash</div><div class="mono" style="font-size:12px;font-weight:700;color:#34d399;margin-top:3px;">'+peso(wk.totalCash)+' <span style="color:#38bdf8;">/ '+peso(wk.totalGcash)+'</span></div></div>' +
+      '</div>';
+    html += wk.days.map(function(d){
+      var rowStyle = d.isToday
+        ? 'background:#1f1618;border:1px solid #7f1d1b;border-radius:6px;padding:9px 10px;margin-bottom:6px;'
+        : 'border-bottom:1px solid #252830;padding:8px 2px;';
+      var tag = d.isToday
+        ? '<span style="background:#b92b27;color:#fff;font-size:10px;font-weight:700;padding:1px 6px;border-radius:4px;margin-left:6px;">TODAY</span>'
+        : '';
+      return '<div style="'+rowStyle+'">' +
+        '<div class="row" style="margin-bottom:2px;">' +
+          '<div><b style="font-size:13px;color:#fff;">'+esc(d.dayName)+'</b> <span style="font-size:11px;color:#a1a1aa;">('+esc(d.label)+')</span>'+tag+'</div>' +
+          '<b class="mono" style="font-size:14px;color:#fff;">'+peso(d.gross)+'</b>' +
+        '</div>' +
+        '<div class="row" style="font-size:11px;color:#9ca3af;">' +
+          '<span>'+(d.tickets||0)+' ticket'+((d.tickets||0)===1?'':'s')+'</span>' +
+          '<span class="mono"><span style="color:#34d399;">Cash '+peso(d.cash)+'</span> &middot; <span style="color:#38bdf8;">GCash '+peso(d.gcash)+'</span>'+(d.unpaid>0?' &middot; <span style="color:#fbbf24;">Unpaid '+peso(d.unpaid)+'</span>':'')+'</span>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+    wkEl.innerHTML = html;
+  }
+}
+
+function countUnfinished() {
+  var cnt = 0;
+  for (var i = 0; i < TICKETS.length; i++) {
+    if (TICKETS[i].queueStatus !== "Finished") cnt++;
+  }
+  return cnt;
+}
+
+function showBlockedEndShift(unfinCnt, customMsg) {
+  var title = document.getElementById("endShiftTitle");
+  if (title) title.innerHTML = "CANNOT END SHIFT YET";
+  var msg = customMsg || ("<b>" + unfinCnt + "</b> ticket" + (unfinCnt === 1 ? " is" : "s are") + " still <b>In Process</b>. Please mark every client as <b>Finished</b> (or void cancelled tickets) before ending the shift.");
+  document.getElementById("endShiftBody").innerHTML =
+    '<div style="margin-bottom:14px;padding:12px;border-radius:6px;background:rgba(127,29,29,0.5);border:1px solid #991b1b;color:#fecaca;font-size:12px;line-height:1.5;">' + msg + '</div>' +
+    '<div style="display:flex;gap:8px;">' +
+      '<button class="btn" style="flex:1;height:40px;" onclick="closeEndShift();">Close</button>' +
+      '<button class="btn red" style="flex:1;height:40px;" onclick="closeEndShift();setFilter(\'In Process\');setTab(\'pending\');">View In Process</button>' +
+    '</div>';
+  document.getElementById("endShiftModal").style.display = "flex";
+}
+
+function finalizeClearShift(st, snapCount, keys, tStr, syncedToPc) {
+  if (snapCount > 0) {
+    recordLocalWeekly(snapCount, st);
+    if (SERVER_WEEKLY && Array.isArray(SERVER_WEEKLY.days) && SERVER_WEEKLY.days.length) {
+      var last = SERVER_WEEKLY.days[SERVER_WEEKLY.days.length - 1];
+      if (last && last.isToday) {
+        last.closedTickets = (Number(last.closedTickets) || 0) + snapCount;
+        last.liveTickets = 0;
+        last.tickets = last.closedTickets;
+      }
+    }
+  }
+
+  TICKETS = [];
+  SHIFT_ENDED = null;
+  SEL_VEH = "sedan";
+  resetForm();
+  var qs = document.getElementById("qSearch");
+  if (qs) qs.value = "";
+  FILTER = "In Process";
+  document.getElementById("fProc").className = "flt on";
+  document.getElementById("fFin").className = "flt";
+  document.getElementById("fAll").className = "flt";
+  SEQ = 100;
+  LAST_STATE_SIG = "";
+  saveLocal();
+  renderPending();
+  renderSummary();
+  updateSyncBanner();
+
+  var title = document.getElementById("endShiftTitle");
+  if (title) title.innerHTML = "SHIFT ENDED &amp; CLEARED";
+
+  var bannerBg = syncedToPc ? "rgba(6,78,59,0.5)" : "rgba(120,53,15,0.45)";
+  var bannerBorder = syncedToPc ? "#065f46" : "#92400e";
+  var bannerColor = syncedToPc ? "#6ee7b7" : "#fde68a";
+  var bannerTxt = syncedToPc
+    ? "Shift Ended &amp; All Cleared on PC"
+    : "Cleared on phone (queued to push to PC)";
+
+  var html = '<div style="margin-bottom:10px;padding:8px 10px;border-radius:6px;background:' + bannerBg + ';border:1px solid ' + bannerBorder + ';color:' + bannerColor + ';font-size:11px;font-weight:600;display:flex;justify-content:space-between;">' +
+    '<span>' + bannerTxt + '</span><span class="mono">' + esc(tStr) + '</span></div>' +
+    '<div class="kpi2">' +
+    '<div class="kpicard" style="background:#111215;"><div style="font-size:11px;color:#a1a1aa;">Closed Gross</div><div class="mono" style="font-size:16px;font-weight:700;">' + peso(st.gross) + '</div></div>' +
+    '<div class="kpicard" style="background:#111215;"><div style="font-size:11px;color:#a1a1aa;">Cash</div><div class="mono" style="font-size:16px;font-weight:700;color:#34d399;">' + peso(st.cash) + '</div></div>' +
+    '<div class="kpicard" style="background:#111215;"><div style="font-size:11px;color:#a1a1aa;">GCash</div><div class="mono" style="font-size:16px;font-weight:700;color:#38bdf8;">' + peso(st.gcash) + '</div></div>' +
+    '<div class="kpicard" style="background:#111215;"><div style="font-size:11px;color:#a1a1aa;">Unpaid</div><div class="mono" style="font-size:16px;font-weight:700;color:#fbbf24;">' + peso(st.unpaid) + '</div></div>' +
+  '</div><div style="background:#14161a;border:1px solid #2a2e36;border-radius:6px;padding:12px;margin-bottom:12px;">' +
+  '<div style="font-size:12px;font-weight:600;color:#d4d4d8;margin-bottom:8px;">Archived Shift Services</div>' +
+  (keys.length ? keys.map(function(k){ return '<div class="row" style="font-size:12px;padding:4px 0;color:#d4d4d8;"><span>' + esc(k) + '</span><b class="mono" style="color:#fff;">' + st.svc[k] + 'x</b></div>'; }).join("") : '<div style="font-size:12px;color:#71717a;">Shift cleared. No services were logged.</div>') +
+  '</div><button class="btn green" style="width:100%;height:40px;" onclick="closeEndShift();">Done</button>';
+  document.getElementById("endShiftBody").innerHTML = html;
+  document.getElementById("endShiftModal").style.display = "flex";
+}
+
+function openEndShift() {
+  var unfin = countUnfinished();
+  if (unfin > 0) {
+    showBlockedEndShift(unfin);
+    return;
+  }
+
+  var tStr = nowHHMM();
+  var st = computeStats();
+  var snapCount = TICKETS.length;
+  var keys = Object.keys(st.svc).sort(function(a,b){ return st.svc[b]-st.svc[a]; });
+
+  // If online and outbox is empty, confirm with PC first so any unfinished PC ticket also blocks
+  if (!SIM_OFFLINE && getLanBase() && OUTBOX.length === 0) {
+    syncReq("/api/shift/end", "POST", { source: "Android Wi-Fi" }, function(ok, data, reachable) {
+      if (reachable) {
+        if (!ok) {
+          showBlockedEndShift(data && data.unfinishedCount ? data.unfinishedCount : 1, data && data.error ? esc(data.error) : null);
+          pullFromServerNow();
+          return;
+        }
+        finalizeClearShift(st, snapCount, keys, tStr, true);
+        pullFromServerNow();
+      } else {
+        if (snapCount > 0) {
+          queueOp({ type: "end_shift", ticketId: "shift_" + Date.now(), body: { source: "Android Wi-Fi" } });
+        }
+        finalizeClearShift(st, snapCount, keys, tStr, false);
+      }
+    });
+    return;
+  }
+
+  // Offline mode or queued changes: queue end_shift in FIFO order after offline tickets
+  if (snapCount > 0 || OUTBOX.length > 0) {
+    queueOp({ type: "end_shift", ticketId: "shift_" + Date.now(), body: { source: "Android Wi-Fi" } });
+  }
+  finalizeClearShift(st, snapCount, keys, tStr, false);
+}
+function closeEndShift() { document.getElementById("endShiftModal").style.display = "none"; }
+
+function openNewShift() { document.getElementById("newShiftModal").style.display = "flex"; }
+function closeNewShift() { document.getElementById("newShiftModal").style.display = "none"; }
+function confirmNewShift() {
+  closeNewShift();
+  closeEndShift();
+  SYNC_HOLD_UNTIL = Date.now() + 2500;
+  TICKETS = [];
+  SHIFT_ENDED = null;
+  SEL_VEH = "sedan";
+  resetForm();
+  var qs = document.getElementById("qSearch");
+  if (qs) qs.value = "";
+  SEQ = 100;
+  LAST_STATE_SIG = JSON.stringify({ t: [], e: null });
+  saveLocal();
+  syncReq("/api/shift/new", "POST", { source: "Android Wi-Fi" }, function() {
+    SYNC_HOLD_UNTIL = 0;
+    pullFromServer();
+  });
+  setFilter("In Process");
+  renderSummary();
+  setTab("pending");
+}
+
+renderPending();
+renderPos();
+updateSyncBanner();
+if (getLanBase() && !SIM_OFFLINE) {
+  pullFromServer();
+} else if (SIM_OFFLINE) {
+  setSyncNote("PC offline (simulated) — saving locally on phone.", false);
+} else {
+  setSyncNote("Offline local mode (enter PC URL above to push queued tickets).", false);
+}
+setInterval(pullFromServer, 2500);
+</script>
+</body>
+</html>
